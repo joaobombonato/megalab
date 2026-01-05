@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>MegaLab 60 — Laboratório Estatístico Preditivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+
+<div class="max-w-6xl mx-auto p-4">
+
+<h1 class="text-3xl font-bold text-center mb-4">🧠 MegaLab 60</h1>
+
+<!-- Abas -->
+<div class="flex gap-2 justify-center mb-6">
+<button class="tab-btn bg-blue-500 text-white px-3 py-1 rounded" data-tab="geral">Visão Geral</button>
+<button class="tab-btn bg-gray-200 px-3 py-1 rounded" data-tab="previsao">🔮 Previsão Próximo Concurso</button>
+<button class="tab-btn bg-gray-200 px-3 py-1 rounded" data-tab="super">🎯 Super Jogos</button>
+</div>
+
+<!-- ABA GERAL -->
+<div id="tab-geral" class="tab-content">
+  <div class="bg-white p-4 rounded shadow mb-4">
+    <button onclick="loadMegaLab()" class="bg-green-600 text-white px-4 py-2 rounded">Carregar Dados</button>
+    <div id="generalInfo" class="mt-2 text-sm"></div>
+  </div>
+</div>
+
+<!-- ABA PREVISÃO -->
+<div id="tab-previsao" class="tab-content hidden space-y-4">
+
+<div class="bg-white p-4 rounded shadow">
+<h3 class="font-bold mb-2">🔮 Ranking Preditivo</h3>
+<div id="predictiveRankingView" class="grid grid-cols-6 gap-2"></div>
+</div>
+
+<div class="bg-white p-4 rounded shadow">
+<h3 class="font-bold mb-2">🧭 Radar do Próximo Concurso</h3>
+<div id="radarView" class="flex flex-wrap gap-2"></div>
+</div>
+
+<div class="bg-white p-4 rounded shadow">
+<h3 class="font-bold mb-2">📈 Probabilidades Projetadas</h3>
+<div id="projectedView" class="space-y-1 text-sm"></div>
+</div>
+
+<div class="bg-white p-4 rounded shadow">
+<h3 class="font-bold mb-2">⚠️ Alertas</h3>
+<div id="alertsView" class="space-y-1 text-sm"></div>
+</div>
+
+<div class="bg-white p-4 rounded shadow">
+<h3 class="font-bold mb-2">🧠 Leitura Neural</h3>
+<div id="neuralView" class="grid grid-cols-2 gap-2 text-sm"></div>
+</div>
+
+</div>
+
+<!-- ABA SUPER JOGOS -->
+<div id="tab-super" class="tab-content hidden">
+  <button onclick="renderSuperGames()" class="bg-indigo-600 text-white px-4 py-2 rounded mb-3">Gerar Super Jogos</button>
+  <div id="superGamesContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+</div>
+
+</div>
+
+<!-- CÉREBRO -->
+<script src="core/data.js"></script>
+<script src="core/zones.js"></script>
+<script src="core/inside.js"></script>
+<script src="core/patterns.js"></script>
+<script src="core/finals.js"></script>
+<script src="core/cycles.js"></script>
+<script src="core/scoring.js"></script>
+<script src="core/generator.js"></script>
+<script src="core/radar.js"></script>
+
+<script>
+// Controle de abas
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
+    document.getElementById('tab-'+btn.dataset.tab).classList.remove('hidden');
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('bg-blue-500','text-white'));
+    btn.classList.add('bg-blue-500','text-white');
+  };
+});
+
+// Inicialização
+async function loadMegaLab(){
+  await MegaLab.loadData();
+  MegaLab.buildFrequency();
+  MegaLab.calculateDelays();
+  MegaLab.calculateZoneStats();
+  MegaLab.calculateInsideOutside();
+  MegaLab.calculateGapStats();
+  MegaLab.calculateRepetition();
+  MegaLab.calculateFinalStats();
+  MegaLab.calculateZeroFinal();
+  MegaLab.calculateSequentialStats();
+  MegaLab.calculateCurrentCycle();
+  MegaLab.calculateHistoricalCycles();
+  MegaLab.calculateStructuralProfile();
+  MegaLab.buildZonePatternMemory();
+  MegaLab.buildFinalPatternMemory();
+  MegaLab.buildInsidePatternMemory();
+  MegaLab.buildSequentialPatternMemory();
+  MegaLab.calculateRadar();
+  renderAll();
+}
+
+// Renders
+function renderAll(){
+  document.getElementById('generalInfo').innerHTML = "Dados carregados: " + MegaLab.allResults.length;
+  renderPredictiveRanking();
+  renderRadar();
+  renderProjected();
+  renderAlerts();
+  renderNeural();
+}
+
+function renderSuperGames(){
+  const games = MegaLab.generateSuperGames();
+  document.getElementById('superGamesContainer').innerHTML = games.map(g=>`
+    <div class="bg-white p-4 rounded shadow">
+      <div class="flex flex-wrap gap-1">${g.map(n=>`<span class="px-2 py-1 bg-indigo-600 text-white rounded">${n}</span>`).join("")}</div>
+    </div>
+  `).join("");
+}
+</script>
+</body>
+</html>
