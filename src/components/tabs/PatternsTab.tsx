@@ -10,7 +10,7 @@ interface PatternsTabProps {
 export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => {
   if (!analysis) return null;
 
-  const { patternData } = analysis;
+  const { patternData, sumAnalysis, allPatternsAnalysis } = analysis;
 
   const colors: Record<string, string> = {
     amber: 'bg-amber-100 text-amber-700',
@@ -169,6 +169,154 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
           );
         })}
       </div>
+
+      {/* Análise de Somatória - Referência Automática */}
+      {sumAnalysis && (
+        <div className="bg-gradient-to-r from-purple-900 to-slate-900 p-6 rounded-2xl text-white shadow-xl border border-purple-500/20">
+          <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+            🔬 Análise de Somatória - Dados Reais <span className="text-xs font-normal text-slate-400">(atualiza automaticamente)</span>
+          </h3>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="bg-black/20 p-3 rounded-xl">
+              <div className="text-purple-300 text-xs uppercase">Menor Soma</div>
+              <div className="text-2xl font-bold">{sumAnalysis.minSum}</div>
+            </div>
+            <div className="bg-black/20 p-3 rounded-xl">
+              <div className="text-purple-300 text-xs uppercase">Maior Soma</div>
+              <div className="text-2xl font-bold">{sumAnalysis.maxSum}</div>
+            </div>
+            <div className="bg-black/20 p-3 rounded-xl">
+              <div className="text-purple-300 text-xs uppercase">Média</div>
+              <div className="text-2xl font-bold">{sumAnalysis.avgSum.toFixed(1)}</div>
+            </div>
+            <div className="bg-black/20 p-3 rounded-xl">
+              <div className="text-purple-300 text-xs uppercase">Mediana</div>
+              <div className="text-2xl font-bold">{sumAnalysis.medianSum}</div>
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <h4 className="text-sm font-bold text-purple-300 mb-2 uppercase">Distribuição por Faixas</h4>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+              {sumAnalysis.distribution.map((d: any) => (
+                <div key={d.range} className="bg-black/20 p-2 rounded-lg text-xs">
+                  <span className="font-bold">{d.range}</span>: {d.count}x ({d.pct.toFixed(1)}%)
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <h4 className="text-sm font-bold text-purple-300 mb-2 uppercase">Percentis (P10 a P90 = Recomendados)</h4>
+            <div className="flex flex-wrap gap-2">
+              {sumAnalysis.percentiles.map((p: any) => (
+                <div key={p.p} className={`px-2 py-1 rounded text-xs ${p.p >= 10 && p.p <= 90 ? 'bg-emerald-900/50 text-emerald-200' : 'bg-violet-900/50 text-violet-200'}`}>
+                  P{p.p}: <strong>{p.value}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+            <h4 className="text-sm font-bold text-slate-300 mb-3 uppercase">🎯 Faixas em Uso (Baseadas em Percentis)</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div className="text-xs text-emerald-200 mb-1">Recomendados (P10-P90):</div>
+                <div className="flex flex-wrap gap-1">
+                  {sumAnalysis.proposedRanges.recommended.map((r: string) => (
+                    <span key={r} className="bg-emerald-600 px-2 py-1 rounded text-xs font-bold">{r}</span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-violet-200 mb-1">Raros (extremos):</div>
+                <div className="flex flex-wrap gap-1">
+                  {sumAnalysis.proposedRanges.extra.map((r: string) => (
+                    <span key={r} className="bg-violet-600 px-2 py-1 rounded text-xs font-bold">{r}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 text-xs text-slate-400">
+              Cobertura: <span className="text-emerald-400 font-bold">{sumAnalysis.proposedRanges.coverage.recPct.toFixed(1)}%</span> + 
+              <span className="text-violet-400 font-bold ml-1">{sumAnalysis.proposedRanges.coverage.extraPct.toFixed(1)}%</span> = 
+              <span className="text-blue-400 font-bold ml-1">{sumAnalysis.proposedRanges.coverage.totalPct.toFixed(1)}%</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Análise Completa de Todos os Padrões */}
+      {allPatternsAnalysis && (
+        <div className="bg-slate-900 p-6 rounded-2xl text-white shadow-xl border border-slate-700 mt-8">
+          <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+            📊 Validação de Cobertura de Padrões <span className="text-xs font-normal text-slate-400">(Dados Reais)</span>
+          </h3>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-800 text-slate-300 uppercase text-xs">
+                <tr>
+                  <th className="px-4 py-3 rounded-l-lg">Padrão</th>
+                  <th className="px-4 py-3">Cobertura Rec.</th>
+                  <th className="px-4 py-3">Cobertura Raros</th>
+                  <th className="px-4 py-3">COBERTURA TOTAL</th>
+                  <th className="px-4 py-3 rounded-r-lg">Excedente / Complemento</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {allPatternsAnalysis.map((p: any) => (
+                  <tr key={p.pattern} className="hover:bg-slate-800/50 transition">
+                    <td className="px-4 py-3 font-medium flex items-center gap-2">
+                      <span className="text-lg">{PATTERN_CONFIGS[p.pattern]?.emoji}</span>
+                      {p.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 h-2 bg-slate-700 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500" style={{ width: `${p.coverage.recPct}%` }}></div>
+                        </div>
+                        <span className="text-emerald-400 font-bold">{p.coverage.recPct.toFixed(2)}%</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate max-w-[150px]">
+                        {p.recommended.join(', ')}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 h-2 bg-slate-700 rounded-full overflow-hidden">
+                          <div className="h-full bg-violet-500" style={{ width: `${p.coverage.extraPct}%` }}></div>
+                        </div>
+                        <span className="text-violet-400 font-bold">{p.coverage.extraPct.toFixed(2)}%</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate max-w-[150px]">
+                        {p.extra.join(', ')}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`font-bold px-2 py-1 rounded ${
+                        p.coverage.totalPct >= 99.99 ? 'bg-blue-900/50 text-blue-300 border border-blue-700' : 
+                        p.coverage.totalPct >= 99 ? 'bg-teal-900/50 text-teal-300 border border-teal-700' :
+                        'bg-red-900/50 text-red-300 border border-red-700'
+                      }`}>
+                        {p.coverage.totalPct.toFixed(2)}%
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-amber-300 font-medium whitespace-pre-wrap">
+                      {p.suggestion !== "Nenhum (100% coberto)" ? (
+                         <span>{p.suggestion}</span>
+                      ) : (
+                         <span className="text-emerald-500/50 flex items-center gap-1">✅ 100% Coberto</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

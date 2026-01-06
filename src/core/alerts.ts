@@ -49,21 +49,35 @@ const ZEROS = [10, 20, 30, 40, 50, 60];
 export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
     sum: { 
         name: 'Somatória', emoji: '➕', color: 'amber',
-        recommended: ['120-149', '150-179', '180-209', '210-239'],
-        extra: ['90-119', '240-269'],
+        // Faixas otimizadas baseadas em percentis reais (P10-P90 = recomendados, extremos = raros)
+        // Cobertura: 80% recomendados + 20% raros = 100%
+        recommended: ['132-154', '155-183', '184-210', '211-233'],
+        extra: ['66-131', '234-331'],
         getDistrib: (results) => {
             const d: Record<string, number> = {};
-            ['90-119', '120-149', '150-179', '180-209', '210-239', '240-269'].forEach(r => d[r] = 0);
+            // Todas as faixas possíveis
+            ['66-131', '132-154', '155-183', '184-210', '211-233', '234-331'].forEach(r => d[r] = 0);
             results.forEach(r => {
                 const s = r.dezenas.reduce((a,b) => a+b, 0);
-                let key = s < 120 ? '90-119' : s < 150 ? '120-149' : s < 180 ? '150-179' : s < 210 ? '180-209' : s < 240 ? '210-239' : '240-269';
+                let key: string;
+                if (s < 132) key = '66-131';
+                else if (s < 155) key = '132-154';
+                else if (s < 184) key = '155-183';
+                else if (s < 211) key = '184-210';
+                else if (s < 234) key = '211-233';
+                else key = '234-331';
                 if (d[key] !== undefined) d[key]++;
             });
             return d;
         },
         getValue: (r) => {
             const s = r.dezenas.reduce((a,b) => a+b, 0);
-            return s < 120 ? '90-119' : s < 150 ? '120-149' : s < 180 ? '150-179' : s < 210 ? '180-209' : s < 240 ? '210-239' : '240-269';
+            if (s < 132) return '66-131';
+            if (s < 155) return '132-154';
+            if (s < 184) return '155-183';
+            if (s < 211) return '184-210';
+            if (s < 234) return '211-233';
+            return '234-331';
         }
     },
     odds: { 

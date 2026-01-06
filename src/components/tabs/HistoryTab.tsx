@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { Draw } from '../../types';
-import { Filter, Calendar, Hash } from 'lucide-react';
+import { Filter, Calendar } from 'lucide-react';
 
 interface HistoryTabProps {
   draws: Draw[];
-  analysis: any;
+  analysis?: any;
 }
 
 const PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59];
@@ -12,7 +12,7 @@ const FIBONACCI = [1, 2, 3, 5, 8, 13, 21, 34, 55];
 const MULT3 = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60];
 const FRAME = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20, 21, 30, 31, 40, 41, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60];
 
-export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
+export const HistoryTab: React.FC<HistoryTabProps> = ({ draws }) => {
   const [limit, setLimit] = useState(10); // Default to 10 as requested
   
   const results = useMemo(() => {
@@ -140,17 +140,17 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
 
                  {/* New Squares info row */}
                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                    <div className={`p-2 rounded-lg border shadow-sm text-center ${zeros > 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-                        <div className={`text-[9px] font-bold uppercase ${zeros > 0 ? 'text-emerald-600' : 'text-red-400'}`}>Finais Zero</div>
-                        <div className={`text-sm font-black ${zeros > 0 ? 'text-emerald-700' : 'text-red-700'}`}>{zeros}</div>
+                    <div className="p-2 rounded-lg border shadow-sm text-center bg-blue-50 border-blue-200">
+                        <div className="text-[9px] font-bold uppercase text-blue-600">Finais Zero</div>
+                        <div className="text-sm font-black text-blue-700">{zeros}</div>
                     </div>
-                    <div className={`p-2 rounded-lg border shadow-sm text-center ${sameEnd > 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-                        <div className={`text-[9px] font-bold uppercase ${sameEnd > 0 ? 'text-emerald-600' : 'text-red-400'}`}>Finais Iguais</div>
-                        <div className={`text-sm font-black ${sameEnd > 0 ? 'text-emerald-700' : 'text-red-700'}`}>{sameEnd}</div>
+                    <div className="p-2 rounded-lg border shadow-sm text-center bg-amber-50 border-amber-200">
+                        <div className="text-[9px] font-bold uppercase text-amber-600">Finais Iguais</div>
+                        <div className="text-sm font-black text-amber-700">{sameEnd}</div>
                     </div>
-                    <div className={`p-2 rounded-lg border shadow-sm text-center ${consec > 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-                        <div className={`text-[9px] font-bold uppercase ${consec > 0 ? 'text-emerald-600' : 'text-red-400'}`}>Consecutivos</div>
-                        <div className={`text-sm font-black ${consec > 0 ? 'text-emerald-700' : 'text-red-700'}`}>{consec}</div>
+                    <div className="p-2 rounded-lg border shadow-sm text-center bg-cyan-50 border-cyan-200">
+                        <div className="text-[9px] font-bold uppercase text-cyan-600">Consecutivos</div>
+                        <div className="text-sm font-black text-cyan-700">{consec}</div>
                     </div>
                     <div className="bg-emerald-100 p-2 rounded-lg border border-emerald-200 text-center shadow-sm">
                         <div className="text-[9px] font-bold text-emerald-600 uppercase">Dentro (D10)</div>

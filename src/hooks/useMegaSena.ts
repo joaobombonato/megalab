@@ -7,6 +7,8 @@ import { AlertsEngine } from '../core/alerts';
 import { CyclesEngine } from '../core/cycles';
 import { DistributionEngine } from '../core/distribution';
 import { ClusterEngine } from '../core/clusters';
+import { analyzeSumDistribution } from '../core/sumAnalysis';
+import { analyzeAllPatterns } from '../core/patternAnalysis';
 
 export function useMegaSena() {
   const [loading, setLoading] = useState(true);
@@ -89,6 +91,12 @@ export function useMegaSena() {
             .sort((a,b) => b[1] - a[1])
             .map(([n, d]) => ({ number: parseInt(n), delay: d }));
 
+        // Sum distribution analysis for optimal ranges
+        const sumAnalysis = analyzeSumDistribution(data);
+        
+        // All patterns analysis for validation
+        const allPatternsAnalysis = analyzeAllPatterns(data);
+
         return {
             patternData,
             cycleStartIdx,
@@ -98,7 +106,9 @@ export function useMegaSena() {
             zoneFailures,
             alerts,
             ...clusters,
-            numberDelays: sortedDelays
+            numberDelays: sortedDelays,
+            sumAnalysis,
+            allPatternsAnalysis
         };
     } catch (e) {
         console.error("Analysis calculation failed", e);

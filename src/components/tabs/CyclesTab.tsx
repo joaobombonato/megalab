@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useState } from 'react';
 import { Draw } from '../../types';
+import { Filter } from 'lucide-react';
 
 interface CyclesTabProps {
   draws: Draw[];
@@ -7,6 +8,7 @@ interface CyclesTabProps {
 }
 
 export const CyclesTab: React.FC<CyclesTabProps> = ({ draws, analysis }) => {
+  const [limit, setLimit] = useState<number>(10);
   if (!analysis) return null;
 
   const { missingInCycle, closedCycles, cycleStats, cycleStartIdx } = analysis;
@@ -50,7 +52,7 @@ export const CyclesTab: React.FC<CyclesTabProps> = ({ draws, analysis }) => {
                 <span className={`text-3xl font-black ${isAboveAvg ? 'text-amber-600' : 'text-slate-800'}`}>{currentLength}</span>
                 <span className="text-slate-400 text-xs mb-1">sorteios</span>
             </div>
-            {isAboveAvg && <div className="text-[10px] text-amber-600 font-bold mt-1">⚠️ ACIMA DA MÉDIA</div>}
+            {isAboveAvg && <div className="text-[10px] text-amber-600 font-bold mt-1 animate-pulse">⚠️ ACIMA DA MÉDIA</div>}
           </div>
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
             <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Faltam</div>
@@ -71,7 +73,25 @@ export const CyclesTab: React.FC<CyclesTabProps> = ({ draws, analysis }) => {
 
       {/* Estatísticas de Ciclos Fechados */}
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <h3 className="text-lg font-bold mb-4 text-slate-800 border-b pb-2">📜 Últimos Ciclos Fechados</h3>
+        <div className="flex justify-between items-center mb-4 border-b pb-2">
+            <h3 className="text-lg font-bold text-slate-800">📜 Todos Ciclos</h3>
+            <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 text-slate-400 font-bold text-xs uppercase mr-2">
+                    <Filter size={14} /> Filtros
+                </div>
+                <select 
+                    value={limit} 
+                    onChange={(e) => setLimit(Number(e.target.value))}
+                    className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                    <option value={10}>Últimos 10</option>
+                    <option value={25}>Últimos 25</option>
+                    <option value={50}>Últimos 50</option>
+                    <option value={100}>Últimos 100</option>
+                    <option value={0}>Todos</option>
+                </select>
+            </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
@@ -84,7 +104,7 @@ export const CyclesTab: React.FC<CyclesTabProps> = ({ draws, analysis }) => {
               </tr>
             </thead>
             <tbody>
-              {[...closedCycles].reverse().slice(0, 10).map((c: any, i: number) => (
+              {[...closedCycles].reverse().slice(0, limit === 0 ? undefined : limit).map((c: any, i: number) => (
                 <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 transition">
                   <td className="py-4 font-bold text-slate-500">#{closedCycles.length - i}</td>
                   <td className="py-4 text-center text-slate-600 font-medium">#{c.startContest}</td>

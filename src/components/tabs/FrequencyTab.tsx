@@ -7,7 +7,8 @@ import {
     Zap, 
     Layers, 
     History,
-    AlertTriangle
+    AlertTriangle,
+    Filter
 } from 'lucide-react';
 
 interface FrequencyTabProps {
@@ -21,7 +22,7 @@ const StatTable: React.FC<{
     limit?: number;
     description?: string;
 }> = ({ title, data, limit = 0, description }) => {
-    const [filterMode, setFilterMode] = useState<'all' | 'alerts'>('all');
+    const [filterMode, setFilterMode] = useState<'all' | 'alerts'>('alerts');
 
     if (!data || data.length === 0) return null;
 
@@ -59,7 +60,7 @@ const StatTable: React.FC<{
                         </button>
                         <button 
                             onClick={() => setFilterMode('alerts')}
-                            className={`px-2 py-1 rounded text-[9px] font-black uppercase transition flex items-center gap-1 ${filterMode === 'alerts' ? 'bg-amber-500 text-white' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'}`}
+                            className={`px-2 py-1 rounded text-[9px] font-black uppercase transition flex items-center gap-1 ${filterMode === 'alerts' ? 'bg-amber-500 text-white' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'} ${alertCount > 0 ? 'animate-pulse' : ''}`}
                         >
                             <Zap size={10} /> Alertas ({alertCount})
                         </button>
@@ -127,33 +128,41 @@ const StatTable: React.FC<{
 };
 
 export const FrequencyTab: React.FC<FrequencyTabProps> = ({ draws, analysis }) => {
+  // Date parsing helper
+  const parseDate = (dateStr: string) => {
+      if (!dateStr) return new Date();
+      const parts = dateStr.split('/');
+      return parts.length === 3 
+          ? new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]))
+          : new Date(dateStr);
+  };
+
   const [selectedYear, setSelectedYear] = useState<number>(0);
   const [selectedMonth, setSelectedMonth] = useState<number>(0);
+  const [selectedDay, setSelectedDay] = useState<number>(0);
+  const [limit, setLimit] = useState<number>(0);
 
   const freqStats = useMemo(() => {
     const freq: Record<number, number> = {};
     for (let i = 1; i <= 60; i++) freq[i] = 0;
     
-    let filteredCount = 0;
-    draws.forEach(r => {
-        const d = new Date(r.data);
-        const y = d.getFullYear();
-        const m = d.getMonth() + 1;
-        const yearMatch = selectedYear === 0 || y === selectedYear;
-        const monthMatch = selectedMonth === 0 || m === selectedMonth;
-        if (yearMatch && monthMatch) {
-            r.dezenas.forEach(n => freq[n]++);
-            filteredCount++;
-        }
+    let filteredDraws = [...draws];
+    if (selectedYear !== 0) filteredDraws = filteredDraws.filter(d => parseDate(d.data).getFullYear() === selectedYear);
+    if (selectedMonth !== 0) filteredDraws = filteredDraws.filter(d => parseDate(d.data).getMonth() + 1 === selectedMonth);
+    if (selectedDay !== 0) filteredDraws = filteredDraws.filter(d => parseDate(d.data).getDate() === selectedDay);
+    if (limit !== 0) filteredDraws = filteredDraws.slice(-limit);
+
+    filteredDraws.forEach(r => {
+        r.dezenas.forEach(n => freq[n]++);
     });
 
     const years = [...new Set(draws.map(r => {
-        const y = new Date(r.data).getFullYear();
+        const y = parseDate(r.data).getFullYear();
         return isNaN(y) ? null : y;
     }))].filter(y => y !== null && y >= 1996).sort((a: any, b: any) => b - a);
 
-    return { freq, filteredCount, years };
-  }, [draws, selectedYear, selectedMonth]);
+    return { freq, filteredCount: filteredDraws.length, years };
+  }, [draws, selectedYear, selectedMonth, selectedDay, limit]);
 
   const recentFreq = useMemo(() => {
     const freq: Record<number, number> = {};
@@ -214,21 +223,43 @@ export const FrequencyTab: React.FC<FrequencyTabProps> = ({ draws, analysis }) =
                    </h3>
                    <p className="text-slate-400 text-sm mt-1">Nível de atividade estatística por período.</p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-2 items-center bg-slate-800 p-2 rounded-lg border border-slate-700">
+                   <div className="flex items-center gap-2 text-slate-400 font-bold text-xs uppercase mr-2">
+                        <Filter size={14} /> Filtros
+                   </div>
+                   <select 
+                      value={limit} 
+                      onChange={(e) => setLimit(Number(e.target.value))}
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                   >
+                      <option value={0}>Todos Sorteios</option>
+                      <option value={10}>Últimos 10</option>
+                      <option value={25}>Últimos 25</option>
+                      <option value={50}>Últimos 50</option>
+                      <option value={100}>Últimos 100</option>
+                   </select>
                    <select 
                       value={selectedYear} 
                       onChange={(e) => setSelectedYear(Number(e.target.value))}
-                      className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                    >
-                      <option value={0} className="bg-slate-800 text-white">Histórico Total</option>
-                      {freqStats.years.map(y => <option key={y!} value={y!} className="bg-slate-800 text-white">{y}</option>)}
+                      <option value={0}>Ano: Todos</option>
+                      {freqStats.years.map(y => <option key={y!} value={y!}>{y}</option>)}
                    </select>
                    <select 
                       value={selectedMonth} 
                       onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                      className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                    >
-                      {monthNames.map((m, i) => <option key={i} value={i} className="bg-slate-800 text-white">{m}</option>)}
+                      {monthNames.map((m, i) => <option key={i} value={i}>{i === 0 ? 'Mês: Todos' : m}</option>)}
+                   </select>
+                   <select 
+                      value={selectedDay} 
+                      onChange={(e) => setSelectedDay(Number(e.target.value))}
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                   >
+                      <option value={0}>Dia: Todos</option>
+                      {Array.from({length: 31}, (_, i) => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
                    </select>
                 </div>
             </div>
