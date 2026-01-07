@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Draw } from '../../types';
+import { Draw, StatSummary } from '../../types';
 import { Filter, Calendar } from 'lucide-react';
+import { StatsEngine } from '../../core/stats';
 
 interface HistoryTabProps {
   draws: Draw[];
-  analysis?: any;
+  stats: StatSummary | null;
 }
 
 const PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59];
@@ -75,28 +76,41 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws }) => {
               }
           }
           
-          const inside = r.dezenas.filter(n => numbersIn10ForThis.has(n)).length;
+          const composition = actualIdx > 0 ? draws.slice(Math.max(0, actualIdx - 10), actualIdx) : [];
+          const getDelay = (num: number) => {
+              for (let i = composition.length - 1; i >= 0; i--) {
+                  if (composition[i].dezenas.includes(num)) return composition.length - i;
+              }
+              return 'F';
+          };
+
+          const delayPattern = r.dezenas.map(n => getDelay(n));
+          const templateName = StatsEngine.identifyTemplate(delayPattern);
+          
+          const inside = r.dezenas.filter(n => typeof getDelay(n) === 'number').length;
           const outside = 6 - inside;
 
           return (
             <div key={r.concurso} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden group hover:border-emerald-200 transition">
               {/* Header Info */}
-              <div className="bg-slate-50 border-b border-slate-100 px-6 py-3 flex justify-between items-center">
+              <div className="bg-slate-50 border-b border-slate-100 px-6 py-3 flex justify-between items-center flex-wrap gap-4">
                  <div className="flex items-center gap-4">
                     <span className="bg-slate-900 text-white px-3 py-1 rounded text-xs font-black">#{r.concurso}</span>
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest"><Calendar size={12} /> {r.data}</span>
+                    <div className="flex flex-col">
+                        <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest"><Calendar size={12} /> {r.data}</span>
+                        <span className="text-[9px] font-black text-slate-500 uppercase mt-0.5">Template: <span className="text-emerald-600">{templateName}</span></span>
+                    </div>
                  </div>
                  <div className="flex gap-1">
                     {r.dezenas.map(n => {
-                        const isRepeated = prevNumbers.includes(n);
-                        const isInside = numbersIn10ForThis.has(n);
+                        const delay = getDelay(n);
                         let ballStyle = 'bg-white text-slate-600 border-slate-200';
-                        if (isRepeated) ballStyle = 'bg-purple-600 text-white border-purple-400';
-                        else if (isInside) ballStyle = 'bg-emerald-500 text-white border-emerald-400';
+                        if (delay === 1) ballStyle = 'bg-purple-600 text-white border-purple-400';
+                        else if (typeof delay === 'number') ballStyle = 'bg-emerald-500 text-white border-emerald-400';
                         else ballStyle = 'bg-red-500 text-white border-red-400';
 
                         return (
-                            <div key={n} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-black shadow-sm ${ballStyle}`}>
+                            <div key={n} title={delay === 'F' ? 'FORA (novo)' : `Atraso: ${delay}`} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-black shadow-sm cursor-help transition-transform hover:scale-110 ${ballStyle}`}>
                                 {String(n).padStart(2, '0')}
                             </div>
                         )

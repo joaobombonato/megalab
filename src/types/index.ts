@@ -57,6 +57,7 @@ export interface NeuralScore {
       gap: number;
       monteCarlo: number;
       zone: number;
+      template: number;
     };
   };
 }

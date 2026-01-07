@@ -97,6 +97,9 @@ export function useMegaSena() {
         // All patterns analysis for validation
         const allPatternsAnalysis = analyzeAllPatterns(data);
 
+        // Recurrence Stats (Inside/Outside detailed + Templates)
+        const recData = StatsEngine.calculateRecurrenceStats(data);
+
         return {
             patternData,
             cycleStartIdx,
@@ -108,7 +111,9 @@ export function useMegaSena() {
             ...clusters,
             numberDelays: sortedDelays,
             sumAnalysis,
-            allPatternsAnalysis
+            allPatternsAnalysis,
+            recurrenceStats: recData.delays,
+            templateRanking: recData.templates
         };
     } catch (e) {
         console.error("Analysis calculation failed", e);

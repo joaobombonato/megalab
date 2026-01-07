@@ -107,7 +107,7 @@ function App() {
         {/* Tab Content */}
         <div className="min-h-[500px]">
             {activeTab === 'overview' && <OverviewTab draws={data} stats={stats} analysis={analysis} />}
-            {activeTab === 'predictions' && lastDraw && <PredictionsTab draws={data} lastDraw={lastDraw} analysis={analysis} />}
+            {activeTab === 'predictions' && lastDraw && <PredictionsTab draws={data} lastDraw={lastDraw} analysis={analysis} generateNewGames={generateNewGames} />}
             {activeTab === 'cycles' && <CyclesTab draws={data} analysis={analysis} />}
             {activeTab === 'patterns' && <PatternsTab draws={data} analysis={analysis} />}
             {activeTab === 'distribution' && <DistributionTab draws={data} analysis={analysis} />}

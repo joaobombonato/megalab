@@ -11,17 +11,32 @@ import {
     Star, 
     ShieldCheck,
     Repeat,
-    Hash
+    Hash,
+    AlertTriangle
 } from 'lucide-react';
 
 interface PredictionsTabProps {
   draws: Draw[];
   lastDraw: Draw;
   analysis: any;
+  generateNewGames: () => void;
 }
 
-export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw, analysis }) => {
+export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw, analysis, generateNewGames }) => {
   const [typeFilter, setTypeFilter] = React.useState<string>('all');
+  const [templateTypeFilter, setTemplateTypeFilter] = React.useState<string>('all');
+
+  const templateRankingAlerts = useMemo(() => {
+    if (!analysis.templateRanking) return [];
+    return analysis.templateRanking
+      .filter((t: any) => t.currentDelay > t.everyX)
+      .sort((a: any, b: any) => (b.currentDelay / b.everyX) - (a.currentDelay / a.everyX)); // Sort by Pressure desc
+  }, [analysis.templateRanking]);
+
+  const filteredTemplateAlerts = useMemo(() => {
+    if (templateTypeFilter === 'all') return templateRankingAlerts;
+    return templateRankingAlerts.filter((t: any) => t.classification === templateTypeFilter);
+  }, [templateRankingAlerts, templateTypeFilter]);
 
   if (!analysis) return null;
 
@@ -29,6 +44,21 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw,
 
   const highAlerts = alerts.filter((a: any) => a.severity === 'high');
   const mediumAlerts = alerts.filter((a: any) => a.severity === 'medium');
+
+  // Alertas de Templates (Atraso > Média e Alta Consistência)
+  const templateAlerts = useMemo(() => {
+    if (!analysis.templateRanking) return [];
+    return analysis.templateRanking
+      .filter((t: any) => 
+        t.count >= 3 && 
+        t.currentDelay > t.expectedInterval && 
+        t.avgRealSpacing > 0 && 
+        t.currentDelay > t.avgRealSpacing && 
+        t.confidence >= 40 // Templates são mais complexos, baixamos levemente a confiança mínima
+      )
+      .sort((a: any, b: any) => (b.currentDelay / b.expectedInterval) - (a.currentDelay / a.expectedInterval))
+      .slice(0, 6);
+  }, [analysis.templateRanking]);
 
   // Collect alerts ONLY from MOST FREQUENT categories (above average)
   const allClusterAlerts = useMemo(() => {
@@ -219,58 +249,56 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw,
                         </div>
                     </div>
                 ))}
+
+
             </div>
 
-            {missingInCycle.length > 0 && (
-                <div className="bg-slate-900 p-6 rounded-3xl border border-emerald-500/20 shadow-xl shadow-emerald-500/5">
-                    <h4 className="text-[10px] font-black text-emerald-400 uppercase mb-4 tracking-widest flex items-center gap-2">
-                        <Target size={14} /> Faltantes no Ciclo ({missingInCycle.length})
-                    </h4>
-                    <div className="grid grid-cols-4 gap-2">
-                        {missingInCycle.map((n: number) => (
-                            <div key={n} className="h-10 rounded-xl bg-white/5 border border-white/10 text-white flex items-center justify-center font-black text-xs">
-                                {String(n).padStart(2, '0')}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
+
          </div>
 
          {/* RIGHT COLUMN: UNIFIED Cluster Alerts List */}
          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center justify-between px-2">
-                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                    <Hash size={14} className="text-purple-500" /> Alertas de Agrupamentos
-                </h3>
-                <div className="text-[9px] text-slate-400 font-bold">
-                    {filteredAlerts.length} de {allClusterAlerts.length} alertas
-                </div>
-            </div>
-
-            {/* Type Filter Buttons */}
-            <div className="flex flex-wrap gap-2 px-2">
-                <button
-                    onClick={() => setTypeFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition ${typeFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                >
-                    Todos ({allClusterAlerts.length})
-                </button>
-                {availableTypes.map(type => {
-                    const count = allClusterAlerts.filter(a => a.type === type).length;
-                    return (
-                        <button
-                            key={type}
-                            onClick={() => setTypeFilter(type)}
-                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition ${typeFilter === type ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
-                        >
-                            {type} ({count})
-                        </button>
-                    );
-                })}
-            </div>
             
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex flex-col gap-4">
+                    <div>
+                        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                            <Hash size={14} className="text-purple-500" /> Alertas de Agrupamentos
+                        </h3>
+                        <p className="text-[9px] text-slate-400 mt-1 font-bold">
+                             Padrões estatísticos com atraso superior à expectativa matemática
+                        </p>
+                    </div>
+
+                    <div className="flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm gap-1 flex-wrap">
+                        <button
+                            onClick={() => setTypeFilter('all')}
+                            className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition ${
+                                typeFilter === 'all' 
+                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
+                                    : 'text-slate-500 hover:bg-slate-100'
+                            }`}
+                        >
+                            Todos ({allClusterAlerts.length})
+                        </button>
+                        {availableTypes.map(type => {
+                            const count = allClusterAlerts.filter(a => a.type === type).length;
+                            return (
+                                <button
+                                    key={type}
+                                    onClick={() => setTypeFilter(type)}
+                                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition ${
+                                        typeFilter === type 
+                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
+                                            : 'text-slate-500 hover:bg-slate-100'
+                                    }`}
+                                >
+                                    {type} ({count})
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
                 {/* Header */}
                 <div className="bg-slate-50 px-4 py-3 border-b border-slate-100 grid grid-cols-12 gap-2 text-[9px] font-black text-slate-400 uppercase tracking-widest">
                     <div className="col-span-1">#</div>
@@ -335,44 +363,201 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw,
                     </div>
                 </div>
             </div>
+
+          {/* NOVO: Alertas Ranking de Templates */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden mt-6">
+              <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                  <div>
+                      <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                          <Hash size={14} className="text-purple-500" /> Alertas Ranking de Templates
+                      </h3>
+                      <p className="text-[9px] text-slate-400 mt-1 font-bold">Templates com atraso superior à média histórica</p>
+                  </div>
+                  
+                  <div className="flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm gap-1">
+                      {['all', 'Ouro', 'Prata', 'Bronze', 'Raro'].map(type => {
+                          const count = type === 'all' 
+                              ? templateRankingAlerts.length 
+                              : templateRankingAlerts.filter((t: any) => t.classification === type).length;
+                          
+                          if (count === 0 && type !== 'all') return null;
+
+                          return (
+                              <button
+                                  key={type}
+                                  onClick={() => setTemplateTypeFilter(type)}
+                                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition ${
+                                      templateTypeFilter === type 
+                                          ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
+                                          : 'text-slate-500 hover:bg-slate-100'
+                                  }`}
+                              >
+                                  {type === 'all' ? 'Todos' : type} ({count})
+                              </button>
+                          );
+                      })}
+                  </div>
+              </div>
+
+              {/* Header Tabela */}
+              <div className="bg-slate-50/50 px-4 py-3 border-b border-slate-100 grid grid-cols-12 gap-2 text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                  <div className="col-span-1">#</div>
+                  <div className="col-span-2">Tipo</div>
+                  <div className="col-span-3">Padrão</div>
+                  <div className="col-span-2 text-center">Pressão</div>
+                  <div className="col-span-2 text-center">Atraso</div>
+                  <div className="col-span-2 text-center">Médias</div>
+              </div>
+
+              <div className="max-h-[500px] overflow-y-auto custom-scrollbar divide-y divide-slate-100">
+                  {filteredTemplateAlerts.map((t: any, i: number) => {
+                      const pressure = t.currentDelay / t.everyX;
+                      return (
+                      <div key={i} className="px-4 py-3 grid grid-cols-12 gap-2 items-center hover:bg-slate-50 transition group">
+                          {/* # */}
+                          <div className="col-span-1 text-[10px] text-slate-300 font-black">
+                              {i + 1}
+                          </div>
+                          
+                          {/* Tipo */}
+                          <div className="col-span-2">
+                              <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-black border ${
+                                  t.classification === 'Ouro' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+                                  t.classification === 'Prata' ? 'bg-slate-200 text-slate-700 border-slate-300' :
+                                  t.classification === 'Bronze' ? 'bg-orange-100 text-orange-700 border-orange-200' :
+                                  'bg-indigo-100 text-indigo-700 border-indigo-200'
+                              }`}>
+                                  {t.classification}
+                              </span>
+                          </div>
+
+                          {/* Padrão */}
+                          <div className="col-span-3">
+                              <span className="text-[11px] font-black text-slate-800 leading-tight block">{t.name}</span>
+                              <div className="text-[8px] text-slate-400 mt-0.5">{t.count}x na história</div>
+                          </div>
+
+                          {/* Pressão */}
+                          <div className="col-span-2 text-center">
+                              <span className={`inline-block px-2 py-1 rounded-lg text-xs font-black ${
+                                  pressure >= 2.5 ? 'bg-red-500 text-white' : 
+                                  pressure >= 2 ? 'bg-red-100 text-red-700' : 
+                                  pressure >= 1.5 ? 'bg-orange-100 text-orange-700' : 
+                                  'bg-amber-100 text-amber-700'
+                              }`}>
+                                  {pressure.toFixed(1)}x
+                              </span>
+                          </div>
+
+                          {/* Atraso */}
+                          <div className="col-span-2 text-center">
+                              <div className="text-sm font-black text-orange-600">{t.currentDelay}</div>
+                              <div className="text-[8px] text-slate-400">concursos</div>
+                          </div>
+
+                          {/* Médias */}
+                          <div className="col-span-2 text-center">
+                              <div className="text-[9px] text-slate-500">Esp: <span className="font-black">{t.everyX}</span></div>
+                              {t.avgRealSpacing ? (
+                                  <div className="text-[9px] text-blue-500">Real: <span className="font-black">{t.avgRealSpacing.toFixed(0)}</span></div>
+                              ) : null}
+                          </div>
+                      </div>
+                  )})}
+                  
+                  {filteredTemplateAlerts.length === 0 && (
+                      <div className="p-8 text-center text-slate-400">
+                          <span className="text-[10px] font-bold uppercase">Nenhum template deste tipo em alerta</span>
+                      </div>
+                  )}
+              </div>
+
+              {/* Footer */}
+              <div className="bg-slate-50 px-4 py-3 border-t border-slate-100 flex items-center justify-between">
+                  <div className="text-[9px] text-slate-400 font-bold">
+                      Total: <span className="text-slate-700 font-black">{templateRankingAlerts.length}</span> templates em alerta
+                  </div>
+                  <div className="flex gap-3 text-[8px] font-bold">
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-red-500"></span> ≥2.5x Crítico</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-red-200"></span> ≥2x Alto</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-orange-200"></span> ≥1.5x Médio</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-amber-200"></span> {'<'}1.5x Baixo</span>
+                  </div>
+              </div>
+          </div>
+
+          {/* Faltantes no Ciclo (Moved) */}
+          {missingInCycle.length > 0 && (
+              <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mt-6">
+                  <h4 className="text-[10px] font-black text-emerald-500 uppercase mb-4 tracking-widest flex items-center gap-2 border-b border-slate-100 pb-4">
+                      <Target size={14} /> Faltantes no Ciclo ({missingInCycle.length})
+                  </h4>
+                  <div className="grid grid-cols-6 md:grid-cols-10 gap-2">
+                      {missingInCycle.map((n: number) => (
+                          <div key={n} className="h-10 rounded-xl bg-orange-100 border border-orange-200 text-orange-600 flex items-center justify-center font-black text-sm animate-pulse shadow-sm shadow-orange-100">
+                              {String(n).padStart(2, '0')}
+                          </div>
+                      ))}
+                  </div>
+              </div>
+          )}
+
+          {/* Atraso Critico (Moved) */}
+          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mt-6">
+             <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
+                 <Clock size={16} className="text-orange-500" /> Atraso Crítico (Individual) - Top 10
+             </h4>
+             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                 {numberDelays.slice(0, 10).map((item: any) => (
+                     <div key={item.number} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl group hover:bg-orange-50 transition">
+                         <span className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-black text-xs group-hover:bg-orange-600 transition">{String(item.number).padStart(2, '0')}</span>
+                         <div>
+                             <div className="text-sm font-black text-orange-600">{item.delay}</div>
+                             <div className="text-[8px] text-slate-400 uppercase font-bold">sorteios</div>
+                         </div>
+                     </div>
+                 ))}
+             </div>
+          </div>
+
+          {/* Numeros Recomendados (Moved) */}
+          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mt-6">
+             <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
+                 <Target size={16} className="text-emerald-500" /> Números Recomendados (Top 30)
+             </h4>
+             <div className="grid grid-cols-6 md:grid-cols-10 gap-2 mb-4">
+                 {recommendations.top30.map((item: any) => (
+                     <div 
+                         key={item.n} 
+                         title={`Score: ${item.score.toFixed(1)} | ${item.isInside ? 'DENTRO' : 'FORA'} | ${item.isMissing ? 'Faltante no Ciclo' : ''}`}
+                         className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[10px] transition-all hover:scale-110 cursor-help ${item.isInside ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' : 'bg-red-500 text-white shadow-md shadow-red-500/20'} ${item.isMissing ? 'ring-2 ring-yellow-400 ring-offset-1 animate-pulse' : ''}`}
+                     >
+                         {String(item.n).padStart(2, '0')}
+                     </div>
+                 ))}
+             </div>
+             <div className="grid grid-cols-3 gap-2 text-[8px] font-bold uppercase text-center mb-3">
+                 <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-emerald-500"></span> Dentro</div>
+                 <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-red-500"></span> Fora</div>
+                 <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-yellow-400"></span> Faltante</div>
+             </div>
+             <div className="p-2 bg-blue-50 rounded-xl text-[8px] text-blue-700 font-medium">
+                 <strong>Score:</strong> Freq.(35%) + Atraso(1.8x) + Dentro(+12) + Faltante(+25) + Zona c/ Falhas(+3/falha)
+             </div>
+          </div>
          </div>
       </div>
 
       {/* 3. Recommendations & Filters */}
-      <div className="grid lg:grid-cols-2 gap-6">
-         {/* Números Recomendados - Top 30 */}
-         <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
-            <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
-                <Target size={16} className="text-emerald-500" /> Números Recomendados (Top 30)
-            </h4>
-            <div className="grid grid-cols-6 gap-2 mb-4">
-                {recommendations.top30.map((item: any) => (
-                    <div 
-                        key={item.n} 
-                        title={`Score: ${item.score.toFixed(1)} | ${item.isInside ? 'DENTRO' : 'FORA'} | ${item.isMissing ? 'Faltante no Ciclo' : ''}`}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[10px] transition-all hover:scale-110 cursor-help ${item.isInside ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' : 'bg-red-500 text-white shadow-md shadow-red-500/20'} ${item.isMissing ? 'ring-2 ring-yellow-400 ring-offset-1 animate-pulse' : ''}`}
-                    >
-                        {String(item.n).padStart(2, '0')}
-                    </div>
-                ))}
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-[8px] font-bold uppercase text-center mb-3">
-                <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-emerald-500"></span> Dentro</div>
-                <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-red-500"></span> Fora</div>
-                <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-yellow-400"></span> Faltante</div>
-            </div>
-            <div className="p-2 bg-blue-50 rounded-xl text-[8px] text-blue-700 font-medium">
-                <strong>Score:</strong> Freq.(35%) + Atraso(1.8x) + Dentro(+12) + Faltante(+25) + Zona c/ Falhas(+3/falha)
-            </div>
-         </div>
+      <div className="grid grid-cols-1 gap-6">
 
          {/* Filtros de Segurança */}
          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
             <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-4 flex items-center gap-2 border-b pb-4">
                 <TrendingUp size={16} className="text-blue-500" /> Filtros de Segurança
             </h4>
-            <div className="grid grid-cols-2 gap-2">
-                {analysis.patternData && ['sum', 'odds', 'primes', 'fibonacci', 'mult3', 'frame', 'repeated', 'zeros', 'sameEnding', 'consecutive', 'insideOutside'].map((key) => {
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                {analysis.patternData && ['sum', 'odds', 'primes', 'fibonacci', 'mult3', 'frame', 'repeated', 'zeros', 'sameEnding', 'consecutive'].map((key) => {
                     const data = analysis.patternData[key];
                     if (!data) return null;
                     
@@ -389,57 +574,84 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw,
                     const totalPct = (((recSum + extraSum) / total) * 100).toFixed(1);
                     
                     return (
-                        <div key={key} className="bg-slate-50 p-2 rounded-xl hover:bg-blue-50 transition">
-                            <div className="flex justify-between items-center mb-1">
-                                <span className="text-[9px] font-black text-slate-700 flex items-center gap-1">
-                                    <span className="text-base">{data.emoji}</span> {data.name}
+                        <div key={key} className="bg-slate-50 p-3 rounded-xl hover:bg-blue-50 transition border border-slate-100">
+                            <div className="flex justify-between items-center mb-2">
+                                <span className="text-xs font-black text-slate-700 flex items-center gap-2">
+                                    <span className="text-xl">{data.emoji}</span> {data.name}
                                 </span>
                             </div>
-                            <div className="flex gap-1 flex-wrap mb-1">
+                            <div className="flex gap-1.5 flex-wrap mb-2">
                                 {sortedRec.map((v: any) => (
-                                    <span key={v} className="text-[8px] bg-emerald-100 text-emerald-700 px-1 py-0.5 rounded font-bold">
+                                    <span key={v} className="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-bold">
                                         {v}
                                     </span>
                                 ))}
-                                {sortedExtra.length > 0 && <span className="text-[7px] text-slate-400 self-center">|</span>}
+                                {sortedExtra.length > 0 && <span className="text-[9px] text-slate-300 self-center">|</span>}
                                 {sortedExtra.map((v: any) => (
-                                    <span key={v} className="text-[8px] bg-violet-100 text-violet-700 px-1 py-0.5 rounded font-bold">
+                                    <span key={v} className="text-[10px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded font-bold">
                                         {v}
                                     </span>
                                 ))}
                             </div>
-                            <div className="text-[7px] text-slate-400 font-bold">
+                            <div className="text-[9px] text-slate-400 font-bold">
                                 <span className="text-emerald-600">{recPct}%</span> + <span className="text-violet-600">{extraPct}%</span> = <span className="text-blue-600">{totalPct}%</span>
                             </div>
                         </div>
                     );
                 })}
             </div>
-            <div className="mt-2 p-1.5 bg-slate-100 rounded-lg text-[7px] text-slate-500 font-medium text-center flex justify-center gap-3">
-                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded bg-emerald-100"></span> Rec.</span>
-                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded bg-violet-100"></span> Raros</span>
-                <span className="text-blue-600">Base: {draws.length} sorteios</span>
+
+            {/* Inside/Outside Centralized */}
+            {analysis.patternData && analysis.patternData['insideOutside'] && (() => {
+                const data = analysis.patternData['insideOutside'];
+                const sortedRec = [...data.recommended].sort((a: any, b: any) => (data.distribution[b] || 0) - (data.distribution[a] || 0));
+                const sortedExtra = [...data.extra].sort((a: any, b: any) => (data.distribution[b] || 0) - (data.distribution[a] || 0));
+                
+                const total = draws.length;
+                const recSum = data.recommended.reduce((acc: number, v: any) => acc + (data.distribution[v] || 0), 0);
+                const extraSum = data.extra.reduce((acc: number, v: any) => acc + (data.distribution[v] || 0), 0);
+                const recPct = ((recSum / total) * 100).toFixed(1);
+                const extraPct = ((extraSum / total) * 100).toFixed(1);
+                const totalPct = (((recSum + extraSum) / total) * 100).toFixed(1);
+
+                return (
+                    <div className="flex justify-center mt-3">
+                        <div className="bg-slate-50 p-3 rounded-xl hover:bg-blue-50 transition border border-slate-100 w-full md:w-1/3 lg:w-1/4 xl:w-1/5">
+                            <div className="flex justify-between items-center mb-2">
+                                <span className="text-xs font-black text-slate-700 flex items-center gap-2">
+                                    <span className="text-xl">{data.emoji}</span> {data.name}
+                                </span>
+                            </div>
+                            <div className="flex gap-1.5 flex-wrap mb-2">
+                                {sortedRec.map((v: any) => (
+                                    <span key={v} className="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-bold">
+                                        {v}
+                                    </span>
+                                ))}
+                                {sortedExtra.length > 0 && <span className="text-[9px] text-slate-300 self-center">|</span>}
+                                {sortedExtra.map((v: any) => (
+                                    <span key={v} className="text-[10px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded font-bold">
+                                        {v}
+                                    </span>
+                                ))}
+                            </div>
+                            <div className="text-[9px] text-slate-400 font-bold">
+                                <span className="text-emerald-600">{recPct}%</span> + <span className="text-violet-600">{extraPct}%</span> = <span className="text-blue-600">{totalPct}%</span>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
+            <div className="mt-4 p-2 bg-slate-100 rounded-lg text-[9px] text-slate-500 font-medium text-center flex justify-center gap-4">
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded bg-emerald-100"></span> Rec.</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded bg-violet-100"></span> Raros</span>
+                <span className="text-blue-600 font-bold">Base: {draws.length} sorteios</span>
             </div>
          </div>
+
       </div>
 
-      {/* 4. Atraso Individual */}
-      <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
-         <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
-             <Clock size={16} className="text-orange-500" /> Atraso Crítico (Individual) - Top 10
-         </h4>
-         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-             {numberDelays.slice(0, 10).map((item: any) => (
-                 <div key={item.number} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl group hover:bg-orange-50 transition">
-                     <span className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-black text-xs group-hover:bg-orange-600 transition">{String(item.number).padStart(2, '0')}</span>
-                     <div>
-                         <div className="text-sm font-black text-orange-600">{item.delay}</div>
-                         <div className="text-[8px] text-slate-400 uppercase font-bold">sorteios</div>
-                     </div>
-                 </div>
-             ))}
-         </div>
-      </div>
+
     </div>
   );
 };
