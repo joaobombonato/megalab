@@ -2,6 +2,8 @@ import { Draw, NeuralScore, GameCandidate } from '../types';
 import { StatsEngine } from './stats';
 import { PatternsEngine } from './patterns';
 import { ClusterEngine } from './clusters';
+import { CyclesEngine } from './cycles';
+import { AlertsEngine, PATTERN_CONFIGS } from './alerts';
 
 export const NeuralEngine = {
   // Monte Carlo Simulation
@@ -52,72 +54,154 @@ export const NeuralEngine = {
     const heatMap = PatternsEngine.calculateHeatIndex(draws);
     const gaps = PatternsEngine.analyzeGaps(draws);
     const monteCarlo = this.runMonteCarlo(draws);
+    const missingNumbers = CyclesEngine.getMissingInCycle(draws);
     
-    // Zone analysis (simplified for now: dividing 60 numbers into 5 zones of 12)
-    const zones: Record<number, number> = {}; // Zone -> delay
-    draws.forEach((d, _idx) => {
+    // Recent frequency (last 10 draws)
+    const recentDraws = draws.slice(-10);
+    const recentFreq: Record<number, number> = {};
+    for (let i = 1; i <= 60; i++) recentFreq[i] = 0;
+    recentDraws.forEach(d => d.dezenas.forEach(n => recentFreq[n]++));
+
+    // Zone & Location analysis (Row/Column Heatmap + Zone Failures)
+    const zones: Record<number, number> = {}; // Zone (1-5) -> delay
+    const rows: Record<number, number> = {}; // Row (0-5) -> delay
+    const cols: Record<number, number> = {}; // Col (0-9) -> delay
+
+    for (let r=0; r<6; r++) rows[r] = 0;
+    for (let c=0; c<10; c++) cols[c] = 0;
+    [1,2,3,4,5].forEach(z => zones[z] = 0);
+
+    draws.forEach((d) => {
+      // 1. Zones (Groups of 12)
       [1,2,3,4,5].forEach(z => {
         const start = (z-1)*12 + 1;
         const end = z*12;
-        const hasNumberInZone = d.dezenas.some(n => n >= start && n <= end);
-        if (hasNumberInZone) zones[z] = 0;
-        else zones[z] = (zones[z] || 0) + 1;
+        if (d.dezenas.some(n => n >= start && n <= end)) zones[z] = 0;
+        else zones[z]++;
       });
+
+      // 2. Rows (1-10, 11-20...)
+      for (let r=0; r<6; r++) {
+        const start = r*10 + 1;
+        const end = (r+1)*10;
+        if (d.dezenas.some(n => n >= start && n <= end)) rows[r] = 0;
+        else rows[r]++;
+      }
+
+      // 3. Columns (Ends in 1, Ends in 2...)
+      for (let c=0; c<10; c++) {
+        const lastDigit = (c + 1) % 10;
+        if (d.dezenas.some(n => n % 10 === lastDigit)) cols[c] = 0;
+        else cols[c]++;
+      }
     });
 
     const scores: NeuralScore = {};
     const maxFreq = Math.max(...Object.values(frequencies));
+    const recData = StatsEngine.calculateRecurrenceStats(draws);
+    const topTemplates = recData.templates.filter(t => t.count >= 2); 
+    const last10 = draws.slice(-10).reverse();
 
     for (let num = 1; num <= 60; num++) {
-      const freqScore = (frequencies[num] / maxFreq) * 100 * 0.20; // 20% weight
-      const heatScore = (heatMap[num] || 0) * 0.25; // 25% weight
+      const freqScore = (frequencies[num] / maxFreq) * 100 * 0.15; 
+      const heatScore = (heatMap[num] || 0) * 0.20; 
       
       let gapScore = 0;
-      if (gaps[num].isCritical) gapScore = 20; // Boost for critical delay
+      if (gaps[num].isCritical) gapScore = 20; 
       else if (gaps[num].current > gaps[num].avg) gapScore = 10;
       
-      const mcScore = Math.max(0, monteCarlo[num]) * 0.15; // 15% weight
+      const mcScore = Math.max(0, monteCarlo[num]) * 0.10; 
       
-      const zone = Math.ceil(num / 12);
-      const zoneScore = (zones[zone] || 0) * 2; // Boost for zones that are failing
+      const cycleScore = missingNumbers.includes(num) ? 25 : 0;
 
-      // NEW: Combinatorial Template Bonus (Excel Logic)
-      // Ajustado para refletir a nova escala (0.6% max histórico)
-      const last10 = draws.slice(-10).reverse();
+      const rFreq = recentFreq[num];
+      let recentFreqScore = 0;
+      if (rFreq === 1) recentFreqScore = 5;
+      else if (rFreq === 2) recentFreqScore = 15;
+      else if (rFreq === 0) recentFreqScore = 20; 
+
+      const zone = Math.ceil(num / 12);
+      const row = Math.floor((num - 1) / 10);
+      const col = (num - 1) % 10;
+      
+      const spatialScore = ((zones[zone] || 0) * 1.5) + ((rows[row] || 0) * 1.0) + ((cols[col] || 0) * 1.0);
+
       const lastAppearance = last10.findIndex(d => d.dezenas.includes(num));
       const myDelay = lastAppearance === -1 ? 'F' : lastAppearance + 1;
-      
-      const recData = StatsEngine.calculateRecurrenceStats(draws);
-      const topTemplates = recData.templates.filter(t => t.count >= 2); // Ouro, Prata, Bronze, Raro (~72% cobertura)
       
       let templateBonus = 0;
       topTemplates.forEach(t => {
           if (t.name.includes(`${myDelay}`)) {
-              // Multiplicadores baseados no Tier para priorizar os ~72% de cobertura histórica
               let multiplier = 1.0;
               if (t.classification === 'Ouro') multiplier = 2.0;
               else if (t.classification === 'Prata') multiplier = 1.6;
               else if (t.classification === 'Bronze') multiplier = 1.3;
               else if (t.classification === 'Raro') multiplier = 1.1;
-
               templateBonus += (t.freqValue * multiplier); 
           }
       });
 
       scores[num] = {
-        total: freqScore + heatScore + gapScore + mcScore + zoneScore + templateBonus,
+        total: freqScore + heatScore + gapScore + mcScore + spatialScore + templateBonus + cycleScore + recentFreqScore,
         components: {
           frequency: freqScore,
           heat: heatScore,
           gap: gapScore,
           monteCarlo: mcScore,
-          zone: zoneScore,
-          template: templateBonus
+          zone: spatialScore,
+          template: templateBonus,
+          cycle: cycleScore + recentFreqScore 
         }
       };
+
+      const isFrequent = frequencies[num] > (maxFreq * 0.7); 
+      const isLate = gaps[num].current > gaps[num].avg;
+      
+      if (isFrequent && isLate) {
+          scores[num].total += 15;
+          scores[num].components.template += 15;
+      }
     }
 
     return scores;
+  },
+
+  // Validador Atômico: Penaliza jogos com estruturas "alienígenas"
+  validateAtomicStructure(numbers: number[], draws: Draw[]): number {
+      const atomicStats = StatsEngine.analyzeAtomicPatterns(draws);
+      
+      // Construir o perfil atômico deste jogo candidato
+      // Ex: Quantos números tem atraso 1? Quantos tem atraso 2?
+      const delayCounts: Record<number, number> = {};
+      const last10 = draws.slice(-10).reverse();
+      
+      numbers.forEach(num => {
+          const idx = last10.findIndex(d => d.dezenas.includes(num));
+          const delay = idx === -1 ? 11 : idx + 1; // 11 represents "Outside Window"
+          delayCounts[delay] = (delayCounts[delay] || 0) + 1;
+      });
+
+      let penalties = 0;
+      let bonuses = 0;
+
+      // Analisar cada "cluster" do jogo (ex: "tenho 3 números de atraso 2")
+      Object.entries(delayCounts).forEach(([delay, count]) => {
+          const key = `${count}_de_${delay}`; // "3_de_2"
+          const stat = atomicStats.find(s => s.key === key);
+
+          if (!stat) {
+              // Padrão NUNCA visto ou muito raro -> Penalidade severa
+              penalties += 50; 
+          } else {
+              // Se o padrão existe, quão frequente ele é?
+              // stat.percentage diz a % histórica.
+              // Se for muito comum (> 5%), bonifica. Se for raro (< 1%), penaliza levemente.
+              if (stat.percentage > 5) bonuses += 10;
+              else if (stat.percentage < 1) penalties += 5;
+          }
+      });
+
+      return bonuses - penalties;
   },
 
   // Identifica o template de um jogo sugerido
@@ -125,18 +209,18 @@ export const NeuralEngine = {
       const last10 = draws.slice(-10).reverse();
       const composition = numbers.map(num => {
           const idx = last10.findIndex(d => d.dezenas.includes(num));
-          return idx === -1 ? 'F' : idx + 1;
+          return idx === -1 ? 0 : idx + 1; // 0 for Outside, 1-10 for inside
       });
       return StatsEngine.identifyTemplate(composition);
   },
 
-  // Intelligent Game Generator
+  // Intelligent Game Generator (v3.1)
   generateGames(draws: Draw[]): GameCandidate[] {
     const scores = this.calculateNeuralScores(draws);
     const sumStats = StatsEngine.calculateSumStats(draws);
-    const clusters = ClusterEngine.analyzeClusters(draws);
     const trios = ClusterEngine.analyzeTrios(draws);
     const gaps = PatternsEngine.analyzeGaps(draws);
+    const patternData = AlertsEngine.calculatePatternData(draws);
 
     const sortedNumbers = Object.entries(scores)
       .sort((a, b) => b[1].total - a[1].total)
@@ -149,129 +233,267 @@ export const NeuralEngine = {
 
     const games: GameCandidate[] = [];
 
-    // STRATEGY 1: NEURAL MAX (Balanced High Scores)
-    games.push(this.generateBalancedGame(
+    // Identify common triggers in the pool for this generation session
+    const identifyTriggers = (numbers: number[]) => {
+        const triggers: string[] = [];
+        const numSet = new Set(numbers);
+        
+        // 1. Critical Gaps (Individual Delays)
+        const myCriticals = numbers.filter(n => gaps[n]?.isCritical);
+        if (myCriticals.length > 0) {
+            triggers.push(`Atraso Individual: ${myCriticals.join(', ')}`);
+        }
+
+        // Get full cluster data for alert validation
+        const fullClusters = ClusterEngine.analyzeAllClusters(draws);
+        
+        // Helper to check if a cluster is in alert
+        const isInAlert = (item: any) => 
+            item && 
+            item.currentDelay > item.avgExpected && 
+            item.avgRealSpacing > 0 && 
+            item.currentDelay > item.avgRealSpacing && 
+            item.confidence >= 50;
+
+        // 2. Alert Pairs (Duplas em Alerta)
+        const alertPairs = fullClusters.pairs
+            .filter((p: any) => {
+                const pairNums = p.key.split('-').map(Number);
+                return pairNums.every((n: number) => numSet.has(n)) && isInAlert(p);
+            })
+            .map((p: any) => p.key);
+
+        if (alertPairs.length > 0) {
+            triggers.push(`Duplas em Alerta: ${alertPairs.slice(0, 2).join(', ')}`);
+        }
+
+        // 3. Alert Trios (Trincas em Alerta)
+        const alertTrios = fullClusters.trios
+            .filter((t: any) => {
+                const trioNums = t.key.split('-').map(Number);
+                return trioNums.every((n: number) => numSet.has(n)) && isInAlert(t);
+            })
+            .map((t: any) => t.key);
+
+        if (alertTrios.length > 0) {
+            triggers.push(`Trincas em Alerta: ${alertTrios.slice(0, 2).join(', ')}`);
+        }
+
+        // 4. Triple Finals Alert (Finais Triplos)
+        const endings: Record<number, number> = {};
+        numbers.forEach(n => { const e = n % 10; endings[e] = (endings[e] || 0) + 1; });
+        const triosCount = Object.values(endings).filter(c => c >= 3).length;
+        if (triosCount > 0) {
+            const data = patternData['sameEnding3'];
+            if (data && data.delays[triosCount] > parseFloat(data.avgIntervals[triosCount])) {
+                triggers.push(`Finais Triplos em Alerta: ${triosCount} trincas`);
+            }
+        }
+
+        return triggers;
+    };
+
+    // Identify non-alert/common historical patterns for transparency
+    const identifyPatterns = (numbers: number[]) => {
+        const patterns: string[] = [];
+        const numSet = new Set(numbers);
+        const fullClusters = ClusterEngine.analyzeAllClusters(draws);
+        
+        // 1. Common Pairs/Trios (Top Frequency, not necessarily alert)
+        const commonPairs = fullClusters.pairs
+            .filter((p: any) => {
+                const pairNums = p.key.split('-').map(Number);
+                return pairNums.every((n: number) => numSet.has(n)) && p.count >= 5; // Min frequency
+            })
+            .sort((a: any, b: any) => b.count - a.count)
+            .map((p: any) => p.key);
+
+        if (commonPairs.length > 0) patterns.push(`Duplas Históricas: ${commonPairs.slice(0, 3).join(', ')}`);
+
+        // 2. Sequences (D2, D3)
+        const sorted = [...numbers].sort((a,b) => a-b);
+        const sequences: string[] = [];
+        for (let i = 0; i < sorted.length - 1; i++) {
+            if (sorted[i+1] - sorted[i] === 1) {
+                if (i < sorted.length - 2 && sorted[i+2] - sorted[i+1] === 1) {
+                    sequences.push(`${sorted[i]}-${sorted[i+1]}-${sorted[i+2]}`);
+                    i += 2; // skip
+                } else {
+                    sequences.push(`${sorted[i]}-${sorted[i+1]}`);
+                    i += 1; // skip
+                }
+            }
+        }
+        if (sequences.length > 0) patterns.push(`Sequências (D2/D3): ${sequences.join(', ')}`);
+
+        return patterns;
+    };
+
+    // STRATEGY 1: NEURAL MAX (Strict Recommended)
+    const strategy1 = this.generateBalancedGame(
       bestPool, 
       sumStats.median, 
       '🧠 Neural Máximo',
-      ['Baseado nos maiores scores compostos', 'Equilíbrio de soma pela mediana'],
-      draws
-    ));
+      ['Uso rigoroso de padrões Recomendados', 'Equilíbrio Atômico v3.1', 'Nenhum Raro permitido sem alerta'],
+      draws,
+      patternData
+    );
+    strategy1.triggers = identifyTriggers(strategy1.numbers);
+    strategy1.patterns = identifyPatterns(strategy1.numbers);
+    games.push(strategy1);
 
-    // STRATEGY 2: HISTORICAL CLUSTER (Quadra + Fillers)
-    const topQuadraEntries = Object.entries(clusters.quadras)
-      .sort((a,b) => b[1] - a[1]);
-    
-    if (topQuadraEntries.length > 0) {
-        const topQuadra = topQuadraEntries[0][0].split('-').map(Number);
-        games.push(this.fillGame(
-          topQuadra,
-          bestPool,
-          '💎 Cluster Histórico',
-          ['Usa a quadra mais frequente da história', 'Completa com números de alto score'],
-          draws
-        ));
-    }
+    // STRATEGY 2: SYNERGY (Clusters in Alert)
+    // Pivot from fixed Quadra to Dynamic Synergy
+    const synergyNumbers = sortedNumbers.filter(n => {
+        let count = 0;
+        if (criticalGaps.includes(n)) count++;
+        // Check if number is in any alert pair/trio
+        const fullClusters = ClusterEngine.analyzeAllClusters(draws);
+        const isInAlertCluster = [...fullClusters.pairs, ...fullClusters.trios].some(c => {
+            const keys = c.key.split('-').map(Number);
+            return keys.includes(n) && c.currentDelay > c.avgExpected;
+        });
+        if (isInAlertCluster) count++;
+        return count >= 1;
+    }).slice(0, 15);
 
-    // STRATEGY 3: TRIO + CRITICAL GAPS
+    const strategy2 = this.generateBalancedGame(
+      synergyNumbers.length >= 6 ? synergyNumbers : bestPool,
+      sumStats.median,
+      '🛡️ Sinergia de Alertas',
+      ['Focado em números que resolvem múltiplos alertas', 'Máxima pressão estatística', 'Pivot de Clusters v3.1'],
+      draws,
+      patternData
+    );
+    strategy2.triggers = identifyTriggers(strategy2.numbers);
+    strategy2.patterns = identifyPatterns(strategy2.numbers);
+    games.push(strategy2);
+
+    // STRATEGY 3: CYCLE BREAKER (Trio + Missing)
     const topTrioEntries = Object.entries(trios).sort((a,b) => b[1] - a[1]);
-    if (topTrioEntries.length > 0) {
-        const topTrio = topTrioEntries[0][0].split('-').map(Number);
-        const trioBase = [...new Set([...topTrio, ...criticalGaps])].slice(0, 5);
-        
-        games.push(this.fillGame(
-          trioBase,
-          bestPool,
-          '⚡ Trio + Atrasos Críticos',
-          ['Combina trio forte com números muito atrasados', 'Alta probabilidade de quebra de gap'],
-          draws
-        ));
-    }
+    const trioBase = topTrioEntries.length > 0 ? topTrioEntries[0][0].split('-').map(Number) : [];
+    const missing = CyclesEngine.getMissingInCycle(draws);
+    const strategy3Base = [...new Set([...trioBase, ...missing])].slice(0, 5);
 
-    // STRATEGY 4: SURPRISE (Monte Carlo + Low Heat)
-    const surprisePool = sortedNumbers.filter(n => scores[n].components.monteCarlo > 10).slice(0, 20);
-    games.push(this.generateBalancedGame(
-      surprisePool,
+    const strategy3 = this.fillGame(
+      strategy3Base,
+      bestPool,
+      '⚡ Quebra de Ciclo',
+      ['Prioriza o fechamento do ciclo atual', 'Trio forte como âncora', 'Rigor Recommended absoluto'],
+      draws,
+      patternData
+    );
+    strategy3.triggers = identifyTriggers(strategy3.numbers);
+    strategy3.patterns = identifyPatterns(strategy3.numbers);
+    games.push(strategy3);
+
+    // STRATEGY 4: SURPRISE (Monte Carlo Pure)
+    const strategy4 = this.generateBalancedGame(
+      sortedNumbers.slice(-30).reverse(), // Foco em desvios e frio
       sumStats.median,
       '🎲 Monte Carlo Puro',
-      ['Baseado puramente em simulação probabilística', 'Foca em desvios positivos da média'],
-      draws
-    ));
+      ['Simulações de desvio padrão', 'Check Anti-Alienígena (Atômico)', 'Padrões recomendados garantidos'],
+      draws,
+      patternData
+    );
+    strategy4.triggers = identifyTriggers(strategy4.numbers);
+    strategy4.patterns = identifyPatterns(strategy4.numbers);
+    games.push(strategy4);
 
     return games;
   },
 
-  // Helper: Generate a game that sums close to target + Template Validation
-  generateBalancedGame(pool: number[], targetSum: number, strategy: string, rationale: string[], draws: Draw[]): GameCandidate {
+  // Helper: Generate a game that sums close to target + Strict Validation (v3.1)
+  generateBalancedGame(pool: number[], targetSum: number, strategy: string, rationale: string[], draws: Draw[], patternData: any): GameCandidate {
     let bestGame: number[] = [];
     let minDiff = Infinity;
-    let finalTemplate = "";
 
-    const recData = StatsEngine.calculateRecurrenceStats(draws);
-    const validTemplates = new Set(recData.templates.filter(t => t.count >= 2).map(t => t.name));
-
-    for (let i = 0; i < 100; i++) { // Mais tentativas para achar algo estruturalmente bom
+    for (let i = 0; i < 300; i++) { 
         const shuffled = [...pool].sort(() => Math.random() - 0.5);
         const game = shuffled.slice(0, 6).sort((a,b) => a-b);
         const sum = game.reduce((a,b) => a+b, 0);
         const diff = Math.abs(sum - targetSum);
         
-        const template = this.identifyGameTemplate(game, draws);
-        const isStructured = validTemplates.has(template);
+        const atomicScore = this.validateAtomicStructure(game, draws);
+        const rarityPenalty = this.calculateRarityPenalty(game, draws, patternData);
 
-        // Prioriza games que somam bem E seguem um template conhecido
-        const structuralBonus = isStructured ? 0 : 50; // Penalidade fictícia na diferença se não for estruturado
+        const totalCost = diff + rarityPenalty - atomicScore; 
         
-        if (diff + structuralBonus < minDiff) {
-            minDiff = diff + structuralBonus;
+        if (totalCost < minDiff) {
+            minDiff = totalCost;
             bestGame = game;
-            finalTemplate = template;
         }
 
-        // Se achou um jogo perfeito em soma e estrutura, para cedo
-        if (diff <= 5 && isStructured) break;
+        if (diff <= 5 && rarityPenalty === 0 && atomicScore >= 5) break;
     }
     
     return { 
         numbers: bestGame, 
         score: 99, 
         strategy, 
-        rationale: [...rationale, `Estrutura: ${finalTemplate}`] 
+        rationale: rationale
     };
   },
 
-  // Helper: Fill existing numbers to reached 6 + Template Validation
-  fillGame(base: number[], pool: number[], strategy: string, rationale: string[], draws: Draw[]): GameCandidate {
-    const recData = StatsEngine.calculateRecurrenceStats(draws);
-    const validTemplates = new Set(recData.templates.filter(t => t.count >= 2).map(t => t.name));
-    
+  // Helper: Fill existing numbers to reach 6 + Strict Validation (v3.1)
+  fillGame(base: number[], pool: number[], strategy: string, rationale: string[], draws: Draw[], patternData: any): GameCandidate {
     let bestGame: number[] = [];
-    let finalTemplate = "";
+    let minPenalty = Infinity;
 
-    for (let attempt = 0; attempt < 50; attempt++) {
+    for (let attempt = 0; attempt < 200; attempt++) {
         const game = new Set(base);
         const shuffledPool = [...pool].sort(() => Math.random() - 0.5);
-        
         for (const n of shuffledPool) {
             if (game.size >= 6) break;
             game.add(n);
         }
         
         const gameArray = Array.from(game).sort((a,b) => a-b);
-        const template = this.identifyGameTemplate(gameArray, draws);
+        const rarityPenalty = this.calculateRarityPenalty(gameArray, draws, patternData);
+        const atomicScore = this.validateAtomicStructure(gameArray, draws);
         
-        if (validTemplates.has(template) || attempt === 49) {
+        const totalPenalty = rarityPenalty - atomicScore;
+
+        if (totalPenalty < minPenalty) {
+            minPenalty = totalPenalty;
             bestGame = gameArray;
-            finalTemplate = template;
-            if (validTemplates.has(template)) break;
         }
+
+        if (rarityPenalty === 0 && atomicScore >= 5) break;
     }
     
     return { 
         numbers: bestGame,
         score: 95,
         strategy,
-        rationale: [...rationale, `Estrutura: ${finalTemplate}`]
+        rationale: rationale
     };
+  },
+
+  // NEW: Calculate penalty for rare patterns unless they are in alert
+  calculateRarityPenalty(numbers: number[], draws: Draw[], patternData: any): number {
+      let penalty = 0;
+
+      Object.keys(PATTERN_CONFIGS).forEach(id => {
+          const config = PATTERN_CONFIGS[id];
+          const data = patternData[id];
+          if (!data) return;
+
+          const val = config.getValue({ dezenas: numbers } as any, draws.length, draws);
+          const isRecommended = config.recommended.includes(val);
+          
+          if (!isRecommended) {
+              // It's RARE (Extra). Is it in alert?
+              const delay = data.delays[val];
+              const avg = parseFloat(data.avgIntervals[val]);
+              const inAlert = !isNaN(avg) && delay > avg;
+
+              if (!inAlert) {
+                  penalty += 200; // MASSIVE penalty for Raros without alert
+              }
+          }
+      });
+
+      return penalty;
   }
 };

@@ -171,11 +171,13 @@ export const ClusterEngine = {
 
     analyzeClusters(draws: Draw[]) {
         const res = this.analyzeAllClusters(draws);
+        const duplas: Record<string, number> = {};
         const quadras: Record<string, number> = {};
         const quinas: Record<string, number> = {};
+        res.pairs.forEach((item: any) => duplas[item.key] = item.count);
         res.quadras.forEach((item: any) => quadras[item.key] = item.count);
         res.quinas.forEach((item: any) => quinas[item.key] = item.count);
-        return { quadras, quinas };
+        return { duplas, quadras, quinas };
     },
 
     analyzeTrios(draws: Draw[]) {

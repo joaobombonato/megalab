@@ -234,6 +234,28 @@ export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
             last10.forEach(res => res.dezenas.forEach(n => numbersIn10.add(n)));
             return r.dezenas.filter(n => !numbersIn10.has(n)).length;
         }
+    },
+    sameEnding3: { 
+        name: 'Finais Triplos', emoji: '🔚', color: 'pink',
+        recommended: [0], extra: [1],
+        unit: 'trincas',
+        getDistrib: (results) => {
+            const d: Record<string, number> = {};
+            for(let i=0;i<=2;i++) d[i]=0;
+            results.forEach(r => {
+                const endings: Record<number, number> = {};
+                r.dezenas.forEach(n => { const e = n % 10; endings[e] = (endings[e] || 0) + 1; });
+                const trios = Object.values(endings).filter(c => c >= 3).length;
+                d[Math.min(trios, 2)]++;
+            });
+            return d;
+        },
+        getValue: (r) => {
+            const endings: Record<number, number> = {};
+            r.dezenas.forEach(n => { const e = n % 10; endings[e] = (endings[e] || 0) + 1; });
+            const trios = Object.values(endings).filter(c => c >= 3).length;
+            return Math.min(trios, 2);
+        }
     }
 };
 

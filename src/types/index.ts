@@ -25,6 +25,7 @@ export interface GapStats {
 }
 
 export interface ClusterStats {
+  duplas: Record<string, number>;
   quadras: Record<string, number>;
   quinas: Record<string, number>;
 }
@@ -46,6 +47,8 @@ export interface GameCandidate {
   score: number;
   strategy: string;
   rationale: string[];
+  triggers?: string[];
+  patterns?: string[];
 }
 
 export interface NeuralScore {
@@ -58,6 +61,7 @@ export interface NeuralScore {
       monteCarlo: number;
       zone: number;
       template: number;
+      cycle: number;
     };
   };
 }

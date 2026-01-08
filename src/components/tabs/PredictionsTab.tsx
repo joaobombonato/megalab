@@ -486,66 +486,108 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({ draws, lastDraw,
               </div>
           </div>
 
-          {/* Faltantes no Ciclo (Moved) */}
-          {missingInCycle.length > 0 && (
-              <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mt-6">
-                  <h4 className="text-[10px] font-black text-emerald-500 uppercase mb-4 tracking-widest flex items-center gap-2 border-b border-slate-100 pb-4">
-                      <Target size={14} /> Faltantes no Ciclo ({missingInCycle.length})
-                  </h4>
-                  <div className="grid grid-cols-6 md:grid-cols-10 gap-2">
-                      {missingInCycle.map((n: number) => (
-                          <div key={n} className="h-10 rounded-xl bg-orange-100 border border-orange-200 text-orange-600 flex items-center justify-center font-black text-sm animate-pulse shadow-sm shadow-orange-100">
-                              {String(n).padStart(2, '0')}
-                          </div>
-                      ))}
-                  </div>
-              </div>
-          )}
 
-          {/* Atraso Critico (Moved) */}
-          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mt-6">
-             <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
-                 <Clock size={16} className="text-orange-500" /> Atraso Crítico (Individual) - Top 10
+         </div>
+      </div>
+      
+      {/* SEÇÃO CENTRAL ESTENDIDA: PREVISÕES, ATRASOS E SUGESTÕES */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 my-8">
+
+           {/* 1. Números Recomendados (Destaque Principal) */}
+          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 xl:col-span-2 relative overflow-hidden">
+             <div className="absolute top-0 right-0 p-6 opacity-5">
+                 <Target size={150} />
+             </div>
+             <h4 className="text-sm font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4 relative z-10">
+                 <Target size={18} className="text-emerald-500" /> Números Recomendados (Top 30) (Baseado nos 10 últimos)
              </h4>
-             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                 {numberDelays.slice(0, 10).map((item: any) => (
-                     <div key={item.number} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl group hover:bg-orange-50 transition">
-                         <span className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-black text-xs group-hover:bg-orange-600 transition">{String(item.number).padStart(2, '0')}</span>
-                         <div>
-                             <div className="text-sm font-black text-orange-600">{item.delay}</div>
-                             <div className="text-[8px] text-slate-400 uppercase font-bold">sorteios</div>
+             <div className="grid grid-cols-6 md:grid-cols-10 lg:grid-cols-15 gap-2 mb-4 relative z-10">
+                 {recommendations.top30.map((item: any) => (
+                     <div 
+                         key={item.n} 
+                         title={`Score: ${item.score.toFixed(1)} | ${item.isInside ? 'DENTRO' : 'FORA'} | ${item.isMissing ? 'Faltante no Ciclo' : ''}`}
+                         className={`aspect-square rounded-xl flex flex-col items-center justify-center transition-all hover:scale-110 cursor-help border ${
+                             item.isInside 
+                                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30 border-emerald-400' 
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400'
+                             } ${item.isMissing ? 'ring-2 ring-yellow-400 ring-offset-2' : ''}`}
+                     >
+                         <span className="text-sm font-black">{String(item.n).padStart(2, '0')}</span>
+                         <span className="text-[8px] font-bold opacity-70">{item.score.toFixed(0)}pts</span>
+                     </div>
+                 ))}
+             </div>
+             <div className="flex gap-4 text-[9px] font-bold uppercase justify-center relative z-10">
+                 <div className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-emerald-500"></span> Dentro (Recente)</div>
+                 <div className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-white border border-slate-300"></span> Fora (Frio)</div>
+                 <div className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-yellow-400 ring-1 ring-yellow-400 ring-offset-1"></span> Faltante no Ciclo</div>
+             </div>
+          </div>
+
+          {/* 2. Atrasos Ranking Simples (Atomic) - NOVO */}
+          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+             <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
+                 <Clock size={16} className="text-blue-500" /> Atrasos Ranking Simples
+             </h4>
+             <div className="overflow-y-auto max-h-[300px] custom-scrollbar space-y-2">
+                 {React.useMemo(() => {
+                     // Calcular on-the-fly se não vier no analysis
+                     const atomic = analysis.atomicStats || StatsEngine.analyzeAtomicPatterns(draws);
+                     // Filtrar apenas os que estão atrasados (Current Delay > Average)
+                     return atomic
+                        .filter((s:any) => s.currentDelay > s.avgInterval && s.frequency < 20) // Only frequent enough to matter
+                        .sort((a:any, b:any) => (b.currentDelay/b.avgInterval) - (a.currentDelay/a.avgInterval));
+                 }, [draws, analysis.atomicStats]).map((stat: any, i: number) => (
+                     <div key={i} className="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-100">
+                         <div className="flex flex-col">
+                             <span className="text-xs font-black text-slate-700">{stat.key.replace(/_de_/g, ' de ')}</span>
+                             <span className="text-[9px] text-slate-400">Média: {stat.avgInterval.toFixed(1)}</span>
+                         </div>
+                         <div className="text-right">
+                             <span className="text-sm font-black text-blue-600">{stat.currentDelay}</span>
+                             <span className="text-[8px] block text-slate-400 uppercase">atual</span>
                          </div>
                      </div>
                  ))}
              </div>
           </div>
 
-          {/* Numeros Recomendados (Moved) */}
-          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mt-6">
-             <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-6 flex items-center gap-2 border-b pb-4">
-                 <Target size={16} className="text-emerald-500" /> Números Recomendados (Top 30)
-             </h4>
-             <div className="grid grid-cols-6 md:grid-cols-10 gap-2 mb-4">
-                 {recommendations.top30.map((item: any) => (
-                     <div 
-                         key={item.n} 
-                         title={`Score: ${item.score.toFixed(1)} | ${item.isInside ? 'DENTRO' : 'FORA'} | ${item.isMissing ? 'Faltante no Ciclo' : ''}`}
-                         className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[10px] transition-all hover:scale-110 cursor-help ${item.isInside ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' : 'bg-red-500 text-white shadow-md shadow-red-500/20'} ${item.isMissing ? 'ring-2 ring-yellow-400 ring-offset-1 animate-pulse' : ''}`}
-                     >
-                         {String(item.n).padStart(2, '0')}
-                     </div>
-                 ))}
-             </div>
-             <div className="grid grid-cols-3 gap-2 text-[8px] font-bold uppercase text-center mb-3">
-                 <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-emerald-500"></span> Dentro</div>
-                 <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-red-500"></span> Fora</div>
-                 <div className="flex items-center justify-center gap-1"><span className="w-2 h-2 rounded bg-yellow-400"></span> Faltante</div>
-             </div>
-             <div className="p-2 bg-blue-50 rounded-xl text-[8px] text-blue-700 font-medium">
-                 <strong>Score:</strong> Freq.(35%) + Atraso(1.8x) + Dentro(+12) + Faltante(+25) + Zona c/ Falhas(+3/falha)
-             </div>
+          {/* 3. Atraso Crítico Individual + Faltantes */}
+          <div className="space-y-6">
+              {/* Atraso Individual */}
+              <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                  <h4 className="text-xs font-black text-slate-800 uppercase italic tracking-widest mb-4 flex items-center gap-2 border-b pb-4">
+                      <Clock size={16} className="text-orange-500" /> Atraso Individual (Top 10)
+                  </h4>
+                  <div className="grid grid-cols-5 gap-2">
+                      {numberDelays.slice(0, 10).map((item: any) => (
+                          <div key={item.number} className="flex flex-col items-center p-2 bg-slate-50 rounded-lg border border-slate-100">
+                              <span className="text-xs font-black text-slate-800">{String(item.number).padStart(2,'0')}</span>
+                              <span className="text-[10px] font-bold text-orange-600">{item.delay}</span>
+                          </div>
+                      ))}
+                  </div>
+              </div>
+
+               {/* Faltantes */}
+               <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                  <h4 className="text-xs font-black text-emerald-600 uppercase mb-4 tracking-widest flex items-center gap-2 border-b pb-4">
+                      <Target size={16} /> Faltantes no Ciclo
+                  </h4>
+                  {missingInCycle.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                          {missingInCycle.map((n: number) => (
+                              <div key={n} className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center font-black text-xs shadow-sm">
+                                  {String(n).padStart(2, '0')}
+                              </div>
+                          ))}
+                      </div>
+                  ) : (
+                       <p className="text-[10px] text-emerald-600 font-bold bg-emerald-50 p-2 rounded-lg text-center">Ciclo Fechado!</p>
+                  )}
+               </div>
           </div>
-         </div>
+
       </div>
 
       {/* 3. Recommendations & Filters */}

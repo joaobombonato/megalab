@@ -1,7 +1,8 @@
 import React from 'react';
 import { Draw } from '../../types';
 import { PATTERN_CONFIGS } from '../../core/alerts';
-import { TrendingUp, AlertTriangle } from 'lucide-react';
+import { StatsEngine } from '../../core/stats';
+import { TrendingUp, Filter, ArrowRight, AlertTriangle } from 'lucide-react';
 
 interface PatternsTabProps {
   draws: Draw[];
@@ -10,6 +11,19 @@ interface PatternsTabProps {
 
 export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => {
   const [templateFilter, setTemplateFilter] = React.useState('ouro');
+  const [insideTarget, setInsideTarget] = React.useState(4);
+
+  // Conditional Logic
+  const conditionalStats = React.useMemo(() => {
+     if (!draws.length) return null;
+     return StatsEngine.analyzeConditionalComposition(draws, insideTarget);
+  }, [draws, insideTarget]);
+
+  // Atomic Logic (Simple Patterns)
+  const atomicStats = React.useMemo(() => {
+     if (!draws.length) return [];
+     return StatsEngine.analyzeAtomicPatterns(draws);
+  }, [draws]);
 
   if (!analysis) return null;
 
@@ -87,6 +101,8 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         total: ranking.length 
     };
   }, [templateRanking]);
+
+
 
   // Cálculo Automático de Cobertura para Tabela
   const enhancedPatternsAnalysis = React.useMemo(() => {
@@ -264,8 +280,62 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         })}
       </div>
 
-      {/* NOVO: Ranking de Templates - MOVIDO PARA CIMA E BRANCO */}
-      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+        <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
+            <TrendingUp size={24} className="text-blue-600" />
+            Ranking de Padrões Simples (Eventos Isolados)
+        </h3>
+        <p className="text-slate-500 mb-6">
+            Frequência histórica de eventos individuais ("tijolos" de construção).
+            Ex: "1 de 2" significa <strong>exatamente 1 número</strong> repetido de <strong>2 jogos atrás</strong>.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {atomicStats
+                .filter((stat: any) => !(stat.qtd === 1 && stat.delay === 1)) // Filter out "1 de 1"
+                .slice(0, 15)
+                .map((stat: any, idx: number) => {
+                const isLate = stat.currentDelay > stat.avgInterval;
+                return (
+                <div key={stat.key} className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
+                    isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-blue-300 hover:shadow-md'
+                }`}>
+                    <div className="flex items-center gap-3">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm bg-white border shadow-sm ${
+                            idx < 3 ? 'text-amber-500 border-amber-200' : 'text-slate-400 border-slate-200'
+                        }`}>
+                            {idx + 1}
+                        </div>
+                        <div>
+                            <p className="font-bold text-slate-700">
+                                {stat.qtd} {stat.qtd === 1 ? 'nº' : 'nºs'} de {stat.delay} atrás
+                            </p>
+                            <div className="flex gap-2 text-xs font-medium text-slate-500">
+                                <span className={isLate ? 'text-amber-600 font-bold' : ''}>
+                                    Atraso: {stat.currentDelay}
+                                </span>
+                                <span>|</span>
+                                <span>Média: {stat.avgInterval.toFixed(1)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="text-right flex flex-col items-end">
+                         <span className="text-xs font-bold text-slate-500 mb-0.5">{stat.count}x</span>
+                         <span className={`text-lg font-black leading-none ${idx < 5 ? 'text-blue-600' : 'text-slate-600'}`}>
+                             {stat.percentage.toFixed(1)}%
+                         </span>
+                         {isLate && (
+                            <div className="flex items-center justify-end gap-1 text-[9px] text-amber-600 font-bold uppercase mt-1">
+                                <AlertTriangle size={10} /> Atrasado
+                            </div>
+                         )}
+                    </div>
+                </div>
+            )})}
+        </div>
+      </div>
+
+            <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 border-b border-slate-100 pb-6">
             <div>
                 <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
@@ -312,7 +382,7 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
              {filteredTemplates.map((template: any) => {
-                 const isLate = template.currentDelay > template.expectedInterval;
+                 const isLate = template.currentDelay > template.everyX;
                  return (
                  <div key={template.name} className={`border p-5 rounded-2xl transition group flex flex-col justify-between ${
                      isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
