@@ -14,8 +14,8 @@ import {
 import { useState } from 'react';
 
 function App() {
-  const { loading, data, stats, games, lastDraw, analysis, generateNewGames } = useMegaSena();
-  const [activeTab, setActiveTab] = useState('games');
+  const { loading, data, games, lastDraw, analysis, generateNewGames } = useMegaSena();
+  const [activeTab, setActiveTab] = useState('overview');
 
   if (loading) {
     return (
@@ -86,13 +86,13 @@ function App() {
         {/* Tab Content */}
         <div className="min-h-[500px]">
             {activeTab === 'games' && <GamesTab draws={data} games={games} analysis={analysis} generateNewGames={generateNewGames} />}
-            {activeTab === 'overview' && <OverviewTab draws={data} stats={stats} analysis={analysis} />}
+            {activeTab === 'overview' && <OverviewTab draws={data} analysis={analysis} />}
             {activeTab === 'predictions' && lastDraw && <PredictionsTab draws={data} lastDraw={lastDraw} analysis={analysis} generateNewGames={generateNewGames} />}
             {activeTab === 'cycles' && <CyclesTab draws={data} analysis={analysis} />}
             {activeTab === 'patterns' && <PatternsTab draws={data} analysis={analysis} />}
             {activeTab === 'distribution' && <DistributionTab draws={data} analysis={analysis} />}
             {activeTab === 'frequency' && <FrequencyTab draws={data} analysis={analysis} />}
-            {activeTab === 'history' && <HistoryTab draws={data} stats={stats} />}
+            {activeTab === 'history' && <HistoryTab draws={data} analysis={analysis} />}
         </div>
 
       </main>
