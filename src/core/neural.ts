@@ -329,6 +329,12 @@ export const NeuralEngine = {
         return patterns;
     };
 
+    const missing = CyclesEngine.getMissingInCycle(draws);
+    const closedCycles = CyclesEngine.findClosedCycles(draws);
+    const cycleStats = CyclesEngine.calculateCycleStats(closedCycles);
+    const currentDrawsInCycle = draws.length - CyclesEngine.getCycleStartIdx(draws);
+    const forceCycle = missing.length <= 5 || currentDrawsInCycle >= parseFloat(cycleStats.avgDuration) * 0.70;
+
     // STRATEGY 1: NEURAL MAX (Strict Recommended)
     const strategy1 = this.generateBalancedGame(
       bestPool, 
@@ -336,7 +342,8 @@ export const NeuralEngine = {
       '🧠 Neural Máximo',
       ['Uso rigoroso de padrões Recomendados', 'Equilíbrio Atômico v3.1', 'Nenhum Raro permitido sem alerta'],
       draws,
-      patternData
+      patternData,
+      forceCycle ? missing : []
     );
     strategy1.triggers = identifyTriggers(strategy1.numbers);
     strategy1.patterns = identifyPatterns(strategy1.numbers);
@@ -363,7 +370,8 @@ export const NeuralEngine = {
       '🛡️ Sinergia de Alertas',
       ['Focado em números que resolvem múltiplos alertas', 'Máxima pressão estatística', 'Pivot de Clusters v3.1'],
       draws,
-      patternData
+      patternData,
+      forceCycle ? missing : []
     );
     strategy2.triggers = identifyTriggers(strategy2.numbers);
     strategy2.patterns = identifyPatterns(strategy2.numbers);
@@ -372,16 +380,16 @@ export const NeuralEngine = {
     // STRATEGY 3: CYCLE BREAKER (Trio + Missing)
     const topTrioEntries = Object.entries(trios).sort((a,b) => b[1] - a[1]);
     const trioBase = topTrioEntries.length > 0 ? topTrioEntries[0][0].split('-').map(Number) : [];
-    const missing = CyclesEngine.getMissingInCycle(draws);
     const strategy3Base = [...new Set([...trioBase, ...missing])].slice(0, 5);
 
     const strategy3 = this.fillGame(
       strategy3Base,
       bestPool,
       '⚡ Quebra de Ciclo',
-      ['Prioriza o fechamento do ciclo atual', 'Trio forte como âncora', 'Rigor Recommended absoluto'],
+      ['Prioriza o fechamento do ciclo atual', 'Inclusão obrigatória de dezenas faltantes', 'Equilíbrio entre tendências'],
       draws,
-      patternData
+      patternData,
+      forceCycle ? missing : []
     );
     strategy3.triggers = identifyTriggers(strategy3.numbers);
     strategy3.patterns = identifyPatterns(strategy3.numbers);
@@ -394,7 +402,8 @@ export const NeuralEngine = {
       '🎲 Monte Carlo Puro',
       ['Simulações de desvio padrão', 'Check Anti-Alienígena (Atômico)', 'Padrões recomendados garantidos'],
       draws,
-      patternData
+      patternData,
+      forceCycle ? missing : []
     );
     strategy4.triggers = identifyTriggers(strategy4.numbers);
     strategy4.patterns = identifyPatterns(strategy4.numbers);
@@ -404,13 +413,17 @@ export const NeuralEngine = {
   },
 
   // Helper: Generate a game that sums close to target + Strict Validation (v3.1)
-  generateBalancedGame(pool: number[], targetSum: number, strategy: string, rationale: string[], draws: Draw[], patternData: any): GameCandidate {
+  generateBalancedGame(pool: number[], targetSum: number, strategy: string, rationale: string[], draws: Draw[], patternData: any, missing: number[] = []): GameCandidate {
     let bestGame: number[] = [];
     let minDiff = Infinity;
 
     for (let i = 0; i < 300; i++) { 
         const shuffled = [...pool].sort(() => Math.random() - 0.5);
         const game = shuffled.slice(0, 6).sort((a,b) => a-b);
+        
+        // Regra v3.3: Inclusão obrigatória de faltante se missing for provido
+        if (missing.length > 0 && !game.some(n => missing.includes(n))) continue;
+
         const sum = game.reduce((a,b) => a+b, 0);
         const diff = Math.abs(sum - targetSum);
         
@@ -428,7 +441,7 @@ export const NeuralEngine = {
     }
     
     return { 
-        numbers: bestGame, 
+        numbers: bestGame.length > 0 ? bestGame : pool.slice(0, 6).sort((a,b) => a-b), 
         score: 99, 
         strategy, 
         rationale: rationale
@@ -436,7 +449,7 @@ export const NeuralEngine = {
   },
 
   // Helper: Fill existing numbers to reach 6 + Strict Validation (v3.1)
-  fillGame(base: number[], pool: number[], strategy: string, rationale: string[], draws: Draw[], patternData: any): GameCandidate {
+  fillGame(base: number[], pool: number[], strategy: string, rationale: string[], draws: Draw[], patternData: any, missing: number[] = []): GameCandidate {
     let bestGame: number[] = [];
     let minPenalty = Infinity;
 
@@ -449,6 +462,10 @@ export const NeuralEngine = {
         }
         
         const gameArray = Array.from(game).sort((a,b) => a-b);
+
+        // Regra v3.3: Inclusão obrigatória de faltante se missing for provido
+        if (missing.length > 0 && !gameArray.some(n => missing.includes(n))) continue;
+
         const rarityPenalty = this.calculateRarityPenalty(gameArray, draws, patternData);
         const atomicScore = this.validateAtomicStructure(gameArray, draws);
         
@@ -463,7 +480,7 @@ export const NeuralEngine = {
     }
     
     return { 
-        numbers: bestGame,
+        numbers: bestGame.length > 0 ? bestGame : base.slice(0, 6).sort((a,b) => a-b),
         score: 95,
         strategy,
         rationale: rationale

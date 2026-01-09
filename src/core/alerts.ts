@@ -367,7 +367,7 @@ export const AlertsEngine = {
 
         const currentCycleLength = zoneFailures.cycleHistory.length;
         const avgCycle = parseFloat(cycleStats.avgDuration);
-        if (currentCycleLength > avgCycle * 0.9) {
+        if (currentCycleLength > avgCycle * 0.75) {
             alerts.push({
                 type: 'cycle',
                 category: 'Ciclo',
