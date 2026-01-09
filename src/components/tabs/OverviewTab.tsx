@@ -1,0 +1,444 @@
+import React, { useMemo } from 'react';
+import { Draw } from '../../types';
+import { StatsEngine } from '../../core/stats';
+import { AlertsEngine, PATTERN_CONFIGS } from '../../core/alerts';
+import { DistributionEngine } from '../../core/distribution';
+import { CyclesEngine } from '../../core/cycles';
+import { ClusterEngine } from '../../core/clusters';
+import { Trophy, TrendingUp, AlertTriangle, Calendar, CheckCircle2 } from 'lucide-react';
+import { GlobalFunnelStats } from '../GlobalFunnelStats';
+import { getMedal } from '../../utils/medals';
+
+interface OverviewTabProps {
+  draws: Draw[];
+  analysis: any;
+}
+
+const PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59];
+const FIBONACCI = [1, 2, 3, 5, 8, 13, 21, 34, 55];
+const MULT3 = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60];
+const FRAME = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20, 21, 30, 31, 40, 41, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60];
+
+export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => {
+  const lastDraw = draws[draws.length - 1];
+  const previousDraw = draws[draws.length - 2];
+  
+  const overviewStats = useMemo(() => {
+    if (draws.length === 0) return null;
+
+    const freq = StatsEngine.calculateFrequencies(draws);
+    const sortedFreq = Object.entries(freq).sort((a,b) => b[1] - a[1]);
+    
+    const delays: Record<number, number> = {};
+    const lastAppearance: Record<number, number> = {};
+    for (let i = 1; i <= 60; i++) lastAppearance[i] = 0;
+    draws.forEach((r, idx) => r.dezenas.forEach(n => lastAppearance[n] = idx + 1));
+    for (let i = 1; i <= 60; i++) delays[i] = draws.length - lastAppearance[i];
+    const sortedDelays = Object.entries(delays).sort((a,b) => b[1] - a[1]);
+
+    return {
+        mostDrawn: sortedFreq[0],
+        leastDrawn: sortedFreq[59],
+        mostDelayed: sortedDelays[0]
+    };
+  }, [draws]);
+
+  // --- RETROACTIVE ALERT VERIFICATION ---
+  const { confirmedMessages, confirmedPatternKeys } = useMemo(() => {
+      if (draws.length < 50) return { confirmedMessages: [], confirmedPatternKeys: new Set<string>() }; 
+      
+      // 1. Simulate "Past" (N-1)
+      const pastDraws = draws.slice(0, -1);
+      
+      // -- Past Patterns & Cycles
+      const pastPatternData = AlertsEngine.calculatePatternData(pastDraws);
+      
+      const cycleStartIdx = CyclesEngine.getCycleStartIdx(pastDraws);
+      const closedCycles = CyclesEngine.findClosedCycles(pastDraws);
+      const cycleStats = CyclesEngine.calculateCycleStats(closedCycles);
+      const missingInCycle = CyclesEngine.getMissingInCycle(pastDraws);
+      const cycleFailuresFn = () => closedCycles;
+      const zoneFailures = DistributionEngine.calculateZoneFailures(pastDraws, cycleStartIdx, cycleFailuresFn);
+      
+      const pastAlerts = AlertsEngine.consolidateAlerts(pastDraws, pastPatternData, zoneFailures, cycleStats, missingInCycle);
+
+      // -- Past Atomic Patterns
+      const pastAtomic = StatsEngine.analyzeAtomicPatterns(pastDraws);
+      
+      // -- Past Clusters
+      const pastClusters = ClusterEngine.analyzeAllClusters(pastDraws);
+      
+      // -- Past Templates
+      const pastRecurrence = StatsEngine.calculateRecurrenceStats(pastDraws);
+      const pastTemplates = pastRecurrence.templates;
+
+      // 2. Check Verification
+      const messages: string[] = [];
+      const confirmedKeys = new Set<string>();
+      const currentNumbers = lastDraw.dezenas;
+
+      // --- CHECK PATTERN ALERTS ---
+      pastAlerts.forEach(alert => {
+          if (alert.type === 'pattern') {
+              const configEntry = Object.entries(PATTERN_CONFIGS).find(([_, c]) => c.name === alert.category);
+              if (configEntry) {
+                  const [key, config] = configEntry;
+                  const actualVal = config.getValue(lastDraw, draws.length - 1, draws);
+                  const pastData = pastPatternData[key];
+                  if (pastData) {
+                       const delayedItems = [...pastData.recommended, ...pastData.extra].filter(v => {
+                           const d = pastData.delays[v];
+                           const a = parseFloat(pastData.avgIntervals[v]);
+                           return !isNaN(a) && d > a;
+                       });
+                       if (delayedItems.includes(actualVal)) {
+                           // Map to card keys
+                           if (key === 'odds') confirmedKeys.add('odds'); 
+                           else if (key === 'sameEnding') confirmedKeys.add('sameEnding');
+                           else confirmedKeys.add(key);
+                       }
+                  }
+              }
+          }
+          else if (alert.type === 'cycle') {
+              const cameMissing = currentNumbers.filter(n => missingInCycle.includes(n));
+              if (cameMissing.length > 0) {
+                 messages.push(`🎯 Ciclo: Vieram ${cameMissing.length} números do ciclo (${cameMissing.join(', ')})`);
+              }
+          }
+      });
+
+      // --- CHECK ATOMIC ALERTS (Complex Patterns) ---
+      const delayedAtomic = pastAtomic.filter((s: any) => s.currentDelay > s.avgInterval && s.frequency < 20); 
+      delayedAtomic.forEach((stat: any) => {
+           const [qtd, delay] = stat.key.split('_de_').map(Number);
+           const targetDrawIndex = (draws.length - 1) - delay; 
+           if (targetDrawIndex >= 0) {
+               const targetDraw = draws[targetDrawIndex];
+               const hits = currentNumbers.filter(n => targetDraw.dezenas.includes(n)).length;
+               if (hits === qtd) {
+                   messages.push(`🎯 Padrão Simples: ${qtd} nºs de ${delay} atrás (Estava atrasado)`);
+               }
+           }
+      });
+
+      // --- CHECK CLUSTER ALERTS (Complex Patterns) ---
+      const checkClusterType = (list: any[], typeName: string, minConfidence = 50, extraVal?: (nums: number[]) => boolean) => {
+          const avgCount = list.length > 0 ? list.reduce((a,b)=>a+b.count,0) / list.length : 0;
+          const highPressure = list.filter((item: any) => 
+               item.count > avgCount && 
+               item.currentDelay > item.avgExpected && 
+               item.avgRealSpacing > 0 &&
+               item.currentDelay > item.avgRealSpacing &&
+               item.confidence >= minConfidence
+          );
+          
+          highPressure.forEach((item: any) => {
+               let nums: number[] = [];
+               if (typeof item.key === 'string') {
+                   if (item.key.includes('-')) {
+                       nums = item.key.split('-').map(Number);
+                   } else if (!isNaN(Number(item.key))) {
+                       nums = [Number(item.key)];
+                   }
+               }
+
+               if (nums.length > 0) {
+                   const allIn = nums.every((n: number) => currentNumbers.includes(n));
+                   const extraOk = extraVal ? extraVal(nums) : true;
+                   
+                   if (allIn && extraOk) {
+                       const numStr = nums.join(', ');
+                       messages.push(`🎯 ${typeName}: ${numStr} (Estava atrasado & forte)`);
+                   }
+               }
+          });
+      }
+      
+      if (pastClusters) {
+         checkClusterType(pastClusters.individuals || [], "Dezena");
+         checkClusterType(pastClusters.pairs || [], "Dupla");
+         checkClusterType(pastClusters.trios || [], "Trinca");
+         checkClusterType((pastClusters.quadras || []).filter((q:any)=>q.count>=2), "Quadra");
+         checkClusterType(pastClusters.specificRepeats || [], "Repetição", 50, (nums) => nums.every(n => previousDraw.dezenas.includes(n)));
+         checkClusterType((pastClusters.seq2 || []).filter((s:any)=>s.count>=15), "Seq. D2");
+         checkClusterType(pastClusters.seq3 || [], "Seq. D3");
+      }
+
+      // --- CHECK TEMPLATE ALERTS (Complex Patterns) ---
+      const templateAlerts = pastTemplates
+          .filter((t: any) => 
+              t.count >= 3 &&
+              t.currentDelay > t.expectedInterval &&
+              t.avgRealSpacing > 0 &&
+              t.currentDelay > t.avgRealSpacing &&
+              t.confidence >= 40
+          );
+          
+      const currentDelayPattern = currentNumbers.map(n => {
+            const pDraws = pastDraws; 
+            for (let i = pDraws.length - 1; i >= Math.max(0, pDraws.length - 10); i--) {
+                 if (pDraws[i].dezenas.includes(n)) return pDraws.length - 1 - i + 1;
+            }
+            return 0; 
+      });
+      const currentTemplateName = StatsEngine.identifyTemplate(currentDelayPattern);
+      
+      const matchedTemplate = templateAlerts.find((t: any) => t.name === currentTemplateName);
+      if (matchedTemplate) {
+           messages.push(`🎯 Template: "${currentTemplateName}" (Estava atrasado)`);
+      }
+
+      return { confirmedMessages: messages, confirmedPatternKeys: confirmedKeys };
+  }, [draws]);
+
+  // Calculations for Last Game Card
+  const lastGameStats = useMemo(() => {
+    if (!lastDraw || !previousDraw || !analysis) return null;
+
+    const nums = [...lastDraw.dezenas].sort((a,b) => a-b);
+    const last10 = draws.slice(-11, -1); // Last 10 BEFORE current
+    const numbersInLast10 = new Set<number>();
+    last10.forEach(d => d.dezenas.forEach(n => numbersInLast10.add(n)));
+
+    // Basic Stats
+    const sum = nums.reduce((a,b) => a+b, 0);
+    const pares = nums.filter(n => n % 2 === 0).length;
+    const impares = 6 - pares;
+    const primes = nums.filter(n => PRIMES.includes(n)).length;
+    const fib = nums.filter(n => FIBONACCI.includes(n)).length;
+    const mult3 = nums.filter(n => MULT3.includes(n)).length;
+    const frame = nums.filter(n => FRAME.includes(n)).length;
+    const repeated = nums.filter(n => previousDraw.dezenas.includes(n)).length;
+    const inside = nums.filter(n => numbersInLast10.has(n)).length;
+    const outside = 6 - inside;
+    const zeros = nums.filter(n => n % 10 === 0).length;
+    const endings: Record<number, number> = {};
+    nums.forEach(n => { const e = n % 10; endings[e] = (endings[e] || 0) + 1; });
+    const sameEnd = Object.values(endings).filter(c => c >= 2).length;
+    let consec = 0;
+    for (let i = 1; i < nums.length; i++) {
+        if (nums[i] - nums[i-1] === 1) consec++;
+    }
+
+    const zoneCountsArr = Array(7).fill(0);
+    nums.forEach(n => {
+        if (n >= 1 && n <= 9) zoneCountsArr[0]++;
+        else if (n >= 10 && n <= 19) zoneCountsArr[1]++;
+        else if (n >= 20 && n <= 29) zoneCountsArr[2]++;
+        else if (n >= 30 && n <= 39) zoneCountsArr[3]++;
+        else if (n >= 40 && n <= 49) zoneCountsArr[4]++;
+        else if (n >= 50 && n <= 59) zoneCountsArr[5]++;
+        else if (n === 60) zoneCountsArr[6]++;
+    });
+    const zonesStr = zoneCountsArr.join('-');
+
+    const delayPattern = nums.map(n => {
+        const prevDraws = draws.slice(0, -1);
+        for (let i = prevDraws.length - 1; i >= Math.max(0, prevDraws.length - 10); i--) {
+             if (prevDraws[i].dezenas.includes(n)) return prevDraws.length - 1 - i + 1;
+        }
+        return 0; 
+    });
+    const templateName = StatsEngine.identifyTemplate(delayPattern);
+
+    // Helpers for Analysis Lookup
+    const getAnalysis = (key: string, val: number | string) => {
+        if (!analysis.patternData || !analysis.patternData[key]) return { pct: '0.0', alert: false, confirmed: false, medal: null };
+        const data = analysis.patternData[key];
+        
+        // Normalize val for Sum
+        let normVal = val;
+        if (key === 'sum') {
+             const s = Number(val);
+             if (s < 132) normVal = '66-131';
+             else if (s < 155) normVal = '132-154';
+             else if (s < 184) normVal = '155-183';
+             else if (s < 211) normVal = '184-210';
+             else if (s < 234) normVal = '211-233';
+             else normVal = '234-331';
+        }
+
+        const count = data.distribution[String(normVal)] || 0;
+        const total = draws.length;
+        const pct = ((count / total) * 100).toFixed(1);
+
+        const isRare = (count / total) < 0.10; 
+        const isConfirmed = confirmedPatternKeys.has(key);
+        
+        // Medal Logic
+        // For sum, pass raw number. For others, pass val.
+        const queryVal = key === 'sum' ? Number(val) : val;
+        const medal = getMedal(key, queryVal, analysis);
+        
+        return { pct, alert: isRare, confirmed: isConfirmed, medal };
+    }
+
+    const statsList = [
+        { label: 'Soma', value: sum, ...getAnalysis('sum', sum) },
+        { label: 'Pares', value: pares, pct: '-', alert: false, confirmed: false, medal: null },
+        { label: 'Ímpares', value: impares, ...getAnalysis('odds', impares) }, 
+        { label: 'Primos', value: primes, ...getAnalysis('primes', primes) },
+        { label: 'Fibonacci', value: fib, ...getAnalysis('fibonacci', fib) },
+        { label: 'Múlt. 3', value: mult3, ...getAnalysis('mult3', mult3) },
+        { label: 'Moldura', value: frame, ...getAnalysis('frame', frame) },
+        { label: 'Repetidos', value: repeated, ...getAnalysis('repeated', repeated) },
+        { label: 'Finais Zero', value: zeros, ...getAnalysis('zeros', zeros) },
+        { label: 'Finais Iguais', value: sameEnd, ...getAnalysis('sameEnding', sameEnd) },
+        { label: 'Consecutivos', value: consec, ...getAnalysis('consecutive', consec) },
+        { label: 'Dentro (d10)', value: inside, pct: '-', alert: false, confirmed: false, medal: null },
+        { label: 'Fora (d10)', value: outside, ...getAnalysis('insideOutside', outside) }, 
+    ];
+
+    const detailedStats = [
+        { label: 'Zonas', value: zonesStr, fullWidth: true },
+        { label: 'Template', value: templateName, fullWidth: true },
+    ];
+
+    return { nums, previousDezenas: previousDraw.dezenas, numbersInLast10, statsList, detailedStats };
+
+  }, [draws, lastDraw, previousDraw, analysis, confirmedPatternKeys]);
+  
+  const getBallStyle = (num: number, prevDezenas: number[], insideSet: Set<number>) => {
+      if (prevDezenas.includes(num)) return 'bg-purple-600 text-white shadow-purple-500/30 ring-2 ring-purple-200';
+      if (insideSet.has(num)) return 'bg-emerald-500 text-white shadow-emerald-500/30 ring-2 ring-emerald-200';
+      return 'bg-red-500 text-white shadow-red-500/30 ring-2 ring-red-200';
+  };
+
+  if (!overviewStats || !lastDraw || !lastGameStats) return null;
+
+  return (
+    <div className="space-y-6 animate-fadeIn pb-10">
+      {/* Enhanced Last Game Card */}
+      <div className="bg-white rounded-3xl shadow-lg border border-slate-200 overflow-hidden">
+        {/* Header */}
+        <div className="bg-slate-900 text-white p-6 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
+                <div>
+                   <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-widest mb-1">
+                      <Calendar size={14} /> {lastDraw.data}
+                   </div>
+                   <h2 className="text-3xl font-black text-white">Concurso <span className="text-emerald-400">#{lastDraw.concurso}</span></h2>
+                </div>
+                
+                {/* Balls */}
+                <div className="flex gap-3 scale-90 md:scale-100 origin-left">
+                   {lastGameStats.nums.map(n => (
+                       <div key={n} className={`w-12 h-12 rounded-full flex items-center justify-center text-xl font-black shadow-lg ${getBallStyle(n, lastGameStats.previousDezenas, lastGameStats.numbersInLast10)}`}>
+                           {String(n).padStart(2, '0')}
+                       </div>
+                   ))}
+                </div>
+            </div>
+        </div>
+
+        {/* Confirmed Alerts Banner (Complex Only) */}
+        {confirmedMessages.length > 0 && (
+            <div className="bg-emerald-50 border-b border-emerald-100 px-6 py-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 mb-2 flex items-center gap-2">
+                    <CheckCircle2 size={12} /> Alertas Anteriores Confirmados:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                    {confirmedMessages.map((alert, i) => (
+                        <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-emerald-200 rounded-lg text-[10px] font-bold text-emerald-700 shadow-sm">
+                            {alert}
+                        </span>
+                    ))}
+                </div>
+            </div>
+        )}
+
+        {/* Stats Grid */}
+        <div className="p-6 bg-slate-50">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-3">
+                {lastGameStats.statsList.map((stat, i) => {
+                    const isConfirmed = stat.confirmed;
+                    const isRare = stat.alert;
+                    
+                    let cardClass = "bg-white border-slate-100";
+                    let textClass = "text-slate-800";
+                    
+                    if (isConfirmed) {
+                         // Confirmed: Pulse + Green Highlight + Triangle
+                         cardClass = "bg-emerald-50 border-emerald-400 ring-2 ring-emerald-200 animate-pulse shadow-md";
+                         textClass = "text-emerald-800";
+                    } else if (isRare) {
+                         // Rare: Just Orange/Amber text and border.
+                         cardClass = "bg-amber-50 border-amber-200 shadow-sm";
+                         textClass = "text-amber-600";
+                    }
+
+                    return (
+                        <div key={i} className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center transition ${cardClass}`}>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">{stat.label}</span>
+                            <div className="flex items-center gap-1">
+                                <span className={`text-lg font-black ${textClass}`}>
+                                    {stat.value}
+                                </span>
+                                {/* Show Triangle ONLY if Confirmed */}
+                                {isConfirmed && <AlertTriangle size={12} className="text-emerald-600" />}
+                                {/* Show Medal if available */}
+                                {stat.medal && <span className="text-xl ml-1" title="Ranking de Frequência">{stat.medal}</span>}
+                            </div>
+                            {stat.pct !== '-' && (
+                            <span className={`text-[10px] font-bold ${isConfirmed ? 'text-emerald-600' : (isRare ? 'text-amber-500' : 'text-emerald-600')}`}>
+                                {stat.pct}%
+                            </span>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                 {lastGameStats.detailedStats.map((stat, i) => (
+                    <div key={i} className="bg-white border border-slate-200 p-3 rounded-xl flex flex-col justify-center items-center text-center shadow-sm">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">{stat.label}</span>
+                        <span className="text-sm font-black text-slate-800 break-all">{stat.value}</span>
+                    </div>
+                 ))}
+            </div>
+            
+            <div className="flex flex-wrap justify-center gap-4 mt-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Dentro (d10)</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500"></span> Fora (d10)</span>
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-600"></span> Repetida</span>
+                <span className="flex items-center gap-1.5 ml-4 text-amber-600"><span className="w-2 h-2 border border-amber-500 rounded-sm"></span> Alerta Raro</span>
+                <span className="flex items-center gap-1.5 ml-4 text-emerald-700"><AlertTriangle size={12} className="text-emerald-500 animate-pulse" /> Alerta Confirmado</span>
+            </div>
+        </div>
+      </div>
+
+      {/* Legacy Quick Stats Grid (Preserved) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:border-emerald-200 transition">
+              <div className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-2 flex items-center gap-1"><Trophy size={10} /> Mais Sorteado</div>
+              <div className="text-2xl font-black text-slate-800">{overviewStats.mostDrawn[0]}</div>
+              <div className="text-xs text-emerald-600 font-bold">{overviewStats.mostDrawn[1]} vezes</div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:border-red-200 transition">
+              <div className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-2 flex items-center gap-1">❄️ Menos Sorteado</div>
+              <div className="text-2xl font-black text-slate-800">{overviewStats.leastDrawn[0]}</div>
+              <div className="text-xs text-red-500 font-bold">{overviewStats.leastDrawn[1]} vezes</div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:border-orange-200 transition">
+              <div className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-2 flex items-center gap-1"><AlertTriangle size={10} /> Mais Atrasado</div>
+              <div className="text-2xl font-black text-slate-800">{overviewStats.mostDelayed[0]}</div>
+              <div className="text-xs text-orange-500 font-bold">{overviewStats.mostDelayed[1]} sorteios</div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hover:border-blue-200 transition">
+              <div className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-2 flex items-center gap-1"><TrendingUp size={10} /> Total de Jogos</div>
+              <div className="text-2xl font-black text-slate-800">{draws.length.toLocaleString()}</div>
+              <div className="text-xs text-blue-500 font-bold">Base de dados</div>
+          </div>
+      </div>
+
+      {/* Probability Funnel */}
+      <div>
+         <GlobalFunnelStats />
+      </div>
+
+    </div>
+  );
+};

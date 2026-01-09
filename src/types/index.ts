@@ -1,0 +1,67 @@
+export interface Draw {
+  concurso: number;
+  data: string;
+  dezenas: number[];
+}
+
+export interface StatSummary {
+  min: number;
+  max: number;
+  avg: number;
+  median: number;
+  q1: number;
+  q3: number;
+  stdDev: number;
+}
+
+export interface GapStats {
+  [number: number]: {
+    avg: number;
+    max: number;
+    current: number;
+    history: number[];
+    isCritical: boolean;
+  };
+}
+
+export interface ClusterStats {
+  duplas: Record<string, number>;
+  quadras: Record<string, number>;
+  quinas: Record<string, number>;
+}
+
+export interface TrioStats {
+  [key: string]: number;
+}
+
+export interface HeatMap {
+  [number: number]: number; // 0-100
+}
+
+export interface TransitionMatrix {
+  [from: number]: Record<number, number>; // number -> prob %
+}
+
+export interface GameCandidate {
+  numbers: number[];
+  score: number;
+  strategy: string;
+  rationale: string[];
+  triggers?: string[];
+  patterns?: string[];
+}
+
+export interface NeuralScore {
+  [number: number]: {
+    total: number;
+    components: {
+      frequency: number;
+      heat: number;
+      gap: number;
+      monteCarlo: number;
+      zone: number;
+      template: number;
+      cycle: number;
+    };
+  };
+}
