@@ -18,8 +18,29 @@ export interface PatternAnalysis {
         totalPct: number;
         uncoveredPct: number;
     };
+    saturation: number;
+    observed?: number;
+    theoretical?: number;
     suggestion?: string;
 }
+
+const THEORETICAL_MAP: Record<string, number> = {
+    sum: 325,          // 345 (max) - 21 (min) + 1
+    odds: 7,           // 0 to 6
+    primes: 7,         // 0 to 6
+    fibonacci: 7,      // 0 to 6
+    mult3: 7,          // 0 to 6
+    frame: 7,          // 0 to 6
+    repeated: 7,       // 0 to 6
+    zeros: 7,          // 0 to 6
+    sameEnding: 4,     // 0 a 3 pares de finais (0,1,2,3)
+    consecutive: 6,    // 0 a 5 pares consecutivos (0,1,2,3,4,5)
+    insideOutside: 7,  // 0 to 6
+    sameEnding3: 3,    // 0, 1 ou 2 trios de finais (0,1,2)
+    emptyLines: 6,     // 0 a 5 linhas vazias (total 6 estados)
+    emptyCols: 6,      // 4 a 9 colunas vazias (total 6 estados)
+    emptyQuads: 4,     // 0 a 3 quadrantes vazios (total 4 estados)
+};
 
 export function analyzeAllPatterns(draws: Draw[]): PatternAnalysis[] {
     const results: PatternAnalysis[] = [];
@@ -39,7 +60,6 @@ export function analyzeAllPatterns(draws: Draw[]): PatternAnalysis[] {
             }))
             .filter(d => d.count > 0)
             .sort((a, b) => {
-                // Ordenar por valor numérico ou string
                 if (typeof a.value === 'number' && typeof b.value === 'number') {
                     return a.value - b.value;
                 }
@@ -70,6 +90,22 @@ export function analyzeAllPatterns(draws: Draw[]): PatternAnalysis[] {
         const extraPct = (extraCount / total) * 100;
         const uncoveredPct = (uncoveredCount / total) * 100;
         
+        // --- Cálculo de Saturação (Estilo Aba Distribuição) ---
+        let saturation = 0;
+        let observed: number | undefined;
+        const theoretical = THEORETICAL_MAP[key];
+        
+        if (theoretical) {
+            observed = 0;
+            if (key === 'sum') {
+                const uniqueSums = new Set(draws.map(d => d.dezenas.reduce((a,b) => a+b, 0)));
+                observed = uniqueSums.size;
+            } else {
+                observed = distribution.length;
+            }
+            saturation = (observed / theoretical) * 100;
+        }
+
         // Gerar lista de valores não cobertos (excedente)
         let suggestion: string | undefined;
         if (uncoveredPct > 0) {
@@ -93,6 +129,9 @@ export function analyzeAllPatterns(draws: Draw[]): PatternAnalysis[] {
                 totalPct: recPct + extraPct,
                 uncoveredPct
             },
+            saturation,
+            observed,
+            theoretical,
             suggestion
         });
     }

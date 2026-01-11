@@ -2,7 +2,7 @@ import React from 'react';
 import { Draw } from '../../types';
 import { PATTERN_CONFIGS } from '../../core/alerts';
 import { StatsEngine } from '../../core/stats';
-import { TrendingUp, Filter, ArrowRight, AlertTriangle } from 'lucide-react';
+import { TrendingUp, AlertTriangle } from 'lucide-react';
 
 interface PatternsTabProps {
   draws: Draw[];
@@ -11,13 +11,6 @@ interface PatternsTabProps {
 
 export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => {
   const [templateFilter, setTemplateFilter] = React.useState('ouro');
-  const [insideTarget, setInsideTarget] = React.useState(4);
-
-  // Conditional Logic
-  const conditionalStats = React.useMemo(() => {
-     if (!draws.length) return null;
-     return StatsEngine.analyzeConditionalComposition(draws, insideTarget);
-  }, [draws, insideTarget]);
 
   // Atomic Logic (Simple Patterns)
   const atomicStats = React.useMemo(() => {
@@ -109,6 +102,7 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
     if (!allPatternsAnalysis) return [];
     
     const ranking = templateRanking || [];
+    const atomic = atomicStats || [];
     
     // Soma das ocorrências (não contagem de templates, mas quantas vezes eles saíram)
     const sumOccurrences = (min: number, max: number) => ranking
@@ -125,23 +119,60 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
     const extraSum = sumOccurrences(1, 2);
     const uncoveredPctRaw = totalValidOccurrences > 0 ? (extraSum / totalValidOccurrences) * 100 : 0;
     
+    // 1. Comportamentos Atômicos
+    const atomicList = (atomic as any[]) || [];
+    
+    // Top 15 (Recomendado)
+    const recAtomic = atomicList.slice(0, 15);
+    const recAtomicSum = recAtomic.reduce((acc, s) => acc + (s.count * s.qtd), 0);
+    
+    // Restante (Raro)
+    const rareAtomic = atomicList.slice(15);
+    const rareAtomicSum = rareAtomic.reduce((acc, s) => acc + (s.count * s.qtd), 0);
+
+    const totalDezenasInScope = recAtomicSum + rareAtomicSum;
+    const recAtomicPct = totalDezenasInScope > 0 ? (recAtomicSum / totalDezenasInScope) * 100 : 0;
+    const rareAtomicPct = totalDezenasInScope > 0 ? (rareAtomicSum / totalDezenasInScope) * 100 : 0;
+
+    const atomicAnalysis = {
+        pattern: 'atomic',
+        name: 'Comportamentos Atômicos',
+        emoji: '🧱',
+        recommended: ['Top 1-15 Atômicos'],
+        extra: ['Eventos Raros'],
+        coverage: {
+            recPct: recAtomicPct,
+            extraPct: rareAtomicPct,
+            totalPct: 100,
+            uncoveredPct: 0
+        },
+        saturation: (atomicList.length / 54) * 100,
+        observed: atomicList.length,
+        theoretical: 54,
+        suggestion: `✅ Âmbito Interno (Atrasos 2-10)`
+    };
+
+    // 2. Modelos de Composição (Templates)
     const templateAnalysis = {
         pattern: 'templates',
-        name: 'Ranking de Templates',
+        name: 'Modelos de Composição (Templates)',
         emoji: '📈',
         recommended: ['Ouro', 'Prata', 'Bronze', 'Raro'],
         extra: ['Raríssimo'],
         coverage: {
             recPct: recPctRaw,
-            extraPct: 0.0, // Colocamos tudo no Recomendado pois é o "Core"
+            extraPct: 0.0, 
             totalPct: recPctRaw,
             uncoveredPct: uncoveredPctRaw
         },
+        saturation: (ranking.length / 8008) * 100,
+        observed: ranking.length,
+        theoretical: 8008,
         suggestion: `Raríssimos (${uncoveredPctRaw.toFixed(2)}%)`
     };
 
-    return [...allPatternsAnalysis, templateAnalysis];
-  }, [allPatternsAnalysis, templateRanking]);
+    return [...allPatternsAnalysis, atomicAnalysis, templateAnalysis];
+  }, [allPatternsAnalysis, templateRanking, atomicStats, draws.length]);
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -281,14 +312,19 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
       </div>
 
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
-        <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <TrendingUp size={24} className="text-blue-600" />
-            Ranking de Padrões Simples (Eventos Isolados)
-        </h3>
-        <p className="text-slate-500 mb-6">
-            Frequência histórica de eventos individuais ("tijolos" de construção).
-            Ex: "1 de 2" significa <strong>exatamente 1 número</strong> repetido de <strong>2 jogos atrás</strong>.
-        </p>
+        <div className="flex justify-between items-center mb-6">
+            <div>
+                <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                    <TrendingUp size={24} className="text-blue-600" /> COMPORTAMENTOS ATÔMICOS
+                </h3>
+                <p className="text-slate-400 text-xs mt-1">Frequência histórica de eventos individuais ("tijolos" de construção)</p>
+            </div>
+            <div className="bg-blue-50 px-4 py-2 rounded-2xl border border-blue-100 shadow-sm">
+                <span className="text-blue-700 font-black text-sm uppercase tracking-tighter">
+                   {atomicStats?.length || 0} ativos
+                </span>
+            </div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {atomicStats
@@ -320,7 +356,7 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
                         </div>
                     </div>
                     <div className="text-right flex flex-col items-end">
-                         <span className="text-xs font-bold text-slate-500 mb-0.5">{stat.count}x</span>
+                         <span className="text-xs font-bold text-slate-500 mb-0.5">{stat.count}x ocorrências</span>
                          <span className={`text-lg font-black leading-none ${idx < 5 ? 'text-blue-600' : 'text-slate-600'}`}>
                              {stat.percentage.toFixed(1)}%
                          </span>
@@ -335,17 +371,22 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         </div>
       </div>
 
-            <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 border-b border-slate-100 pb-6">
-            <div>
-                <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
-                    <TrendingUp size={24} className="text-blue-600" /> Ranking de Templates
-                </h3>
-                <p className="text-slate-400 text-xs mt-1">Ocorrência histórica de combinações de atrasos (Excel Logic)</p>
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
+        <div className="flex flex-col gap-6 mb-8 border-b border-slate-100 pb-6">
+            <div className="flex justify-between items-center">
+                <div>
+                    <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                        <TrendingUp size={24} className="text-blue-600" /> Modelos de Composição (Templates)
+                    </h3>
+                    <p className="text-slate-400 text-xs mt-1">Ocorrência histórica de combinações de atrasos (Excel Logic)</p>
+                </div>
+                <div className="text-blue-600 font-black text-[10px] bg-blue-50 px-2 py-1 rounded-lg border border-blue-100 uppercase tracking-widest">
+                    {templateRanking.length} Ativos
+                </div>
             </div>
             
-            <div className="flex flex-col items-end gap-2">
-                <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-100 flex-wrap gap-1">
+            <div className="flex bg-slate-50 p-1.5 rounded-2xl border border-slate-100 gap-1.5 flex-wrap items-center">
+                <div className="flex gap-1 flex-wrap">
                     {[
                         { id: 'ouro', label: `Ouro ${filterStats.ouro.pct}% (${filterStats.ouro.count})` },
                         { id: 'prata', label: `Prata ${filterStats.prata.pct}% (${filterStats.prata.count})` },
@@ -356,7 +397,7 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
                         <button
                             key={f.id}
                             onClick={() => setTemplateFilter(f.id)}
-                            className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase transition whitespace-nowrap ${
+                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap ${
                                 templateFilter === f.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200'
                             }`}
                         >
@@ -365,10 +406,12 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
                     ))}
                 </div>
                 
+                <div className="w-px h-6 bg-slate-200 mx-1 hidden md:block"></div>
+                
                 {/* Filtro Atrasados Isolado */}
                 <button
                     onClick={() => setTemplateFilter('atrasados')}
-                    className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase transition whitespace-nowrap border flex items-center gap-2 ${
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap border flex items-center gap-2 ${
                         templateFilter === 'atrasados' 
                             ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30 border-amber-600' 
                             : 'bg-white text-slate-400 border-slate-200 hover:border-amber-300 hover:text-amber-500 hover:bg-amber-50'
@@ -397,25 +440,25 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
                            }`}>
                                {template.classification}
                            </span>
-                           <span className="text-[10px] text-slate-500 font-bold">{template.count}x</span>
+                           <span className="text-[10px] text-slate-500 font-bold">{template.count}x ocorrências</span>
                         </div>
                         <div className="text-sm font-black text-slate-700 group-hover:text-blue-600 transition mb-3">
                             {template.name}
                         </div>
                      </div>
-                      <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-200'}`}>
+                       <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-200'}`}>
                         <div className="flex flex-col">
                             <div className="text-2xl font-black text-blue-500">{template.freq}</div>
-                            <div className="flex gap-2 text-[8px] font-bold uppercase mt-1">
-                                <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={isLate ? "text-amber-900" : "text-slate-700"}>{template.everyX}</span></span>
+                            <div className="flex gap-2 text-[8px] font-black uppercase mt-1">
+                                <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={`font-mono ${isLate ? "text-amber-900" : "text-slate-700"}`}>{template.everyX}</span></span>
                                 <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
                                     {isLate && <AlertTriangle size={8} />}
-                                    Atraso: <span className={isLate ? "text-amber-600" : "text-slate-600"}>{template.currentDelay}</span>
+                                    Atraso: <span className={`font-mono ${isLate ? "text-amber-600" : "text-slate-600"}`}>{template.currentDelay}</span>
                                 </span>
                             </div>
                         </div>
-                        <div className={`text-[9px] font-bold text-right ${isLate ? "text-amber-600" : "text-slate-400"}`}>
-                           1x a cada <br/> {template.everyX} jogos
+                        <div className={`text-[9px] font-black text-right ${isLate ? "text-amber-600" : "text-slate-400"}`}>
+                           1x a cada <br/> <span className="font-mono">{template.everyX}</span> jogos
                         </div>
                       </div>
                     </div>
@@ -423,6 +466,8 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
              })}
         </div>
       </div>
+
+
 
       {sumAnalysis && (
         <div className="bg-gradient-to-r from-purple-900 to-slate-900 p-6 rounded-2xl text-white shadow-xl border border-purple-500/20">
@@ -486,7 +531,8 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
               <thead className="bg-slate-800 text-slate-300 uppercase text-xs">
                 <tr>
                   <th className="px-4 py-3 rounded-l-lg">Padrão</th>
-                  <th className="px-4 py-3">Cobertura Rec.</th>
+                  <th className="px-4 py-3">Exploração Histórica</th>
+                  <th className="px-4 py-3">Cobertura Recomendada</th>
                   <th className="px-4 py-3">Cobertura Raros</th>
                   <th className="px-4 py-3">COBERTURA TOTAL</th>
                   <th className="px-4 py-3 rounded-r-lg">Excedente / Complemento</th>
@@ -498,6 +544,24 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
                     <td className="px-4 py-3 font-bold text-slate-100 flex items-center gap-2">
                        <span className="text-lg opacity-80">{p.emoji || PATTERN_CONFIGS[p.pattern]?.emoji}</span>
                       {p.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <div className="w-16 h-2 bg-slate-700 rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full transition-all ${p.saturation >= 50 ? 'bg-indigo-500' : 'bg-slate-500'}`} 
+                              style={{ width: `${Math.min(p.saturation || 0, 100)}%` }}
+                            ></div>
+                          </div>
+                          <span className={`${p.saturation >= 50 ? 'text-indigo-400' : 'text-slate-400'} font-bold text-xs`}>
+                            {Math.min(p.saturation || 0, 100).toFixed(0)}%
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-medium whitespace-nowrap">
+                          {p.observed || 0}/{p.theoretical || '?'} Já Sorteados
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">

@@ -287,7 +287,7 @@ export const StatsEngine = {
       
       const counts: Record<number, number> = {};
       comp.forEach(val => {
-        if (typeof val === 'number') {
+        if (typeof val === 'number' && val !== 1) { // Exclui atraso 1 (Repetidos)
           counts[val] = (counts[val] || 0) + 1;
         }
       });

@@ -55,16 +55,12 @@ export function analyzeSumDistribution(draws: { dezenas: number[] }[]): SumAnaly
         value: sorted[Math.floor((p / 100) * total)]
     }));
     
-    // Proposta de faixas otimizadas baseada em percentis
-    // P5 = ~5% abaixo, P95 = ~5% acima (extremos)
-    // Entre P10 e P90 temos 80% dos sorteios
-    const p5 = sorted[Math.floor(0.05 * total)];
+    // Percentis principais para as faixas
     const p10 = sorted[Math.floor(0.10 * total)];
     const p25 = sorted[Math.floor(0.25 * total)];
     const p50 = sorted[Math.floor(0.50 * total)];
     const p75 = sorted[Math.floor(0.75 * total)];
     const p90 = sorted[Math.floor(0.90 * total)];
-    const p95 = sorted[Math.floor(0.95 * total)];
     
     // Criar faixas que cobrem praticamente 100%
     // Raros baixos: minSum até P5
@@ -119,16 +115,14 @@ export function generateOptimalSumRanges(draws: { dezenas: number[] }[]): {
     const sorted = [...sums].sort((a, b) => a - b);
     const total = sums.length;
     
-    // Percentis chave
+    // Percentis para distribuição
     const minSum = sorted[0];
     const maxSum = sorted[total - 1];
-    const p3 = sorted[Math.floor(0.03 * total)];
     const p12 = sorted[Math.floor(0.12 * total)];
     const p30 = sorted[Math.floor(0.30 * total)];
     const p50 = sorted[Math.floor(0.50 * total)];
     const p70 = sorted[Math.floor(0.70 * total)];
     const p88 = sorted[Math.floor(0.88 * total)];
-    const p97 = sorted[Math.floor(0.97 * total)];
     
     // Arredondar para múltiplos de 5 para melhor legibilidade
     const round5 = (n: number) => Math.round(n / 5) * 5;

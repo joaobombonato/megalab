@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Draw } from '../../types';
+import { ZonesEngine } from '../../core/zones';
+import { DistributionEngine } from '../../core/distribution';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -29,9 +31,15 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
   };
 
   const [limit, setLimit] = useState<number>(0); 
+  const [zonePatternFilter, setZonePatternFilter] = React.useState('ouro');
   const [year, setYear] = useState<number>(0);
   const [month, setMonth] = useState<number>(0);
   const [day, setDay] = useState<number>(0);
+  
+  // Novos estados para filtros de Gabaritos
+  const [rowGabaritoFilter, setRowGabaritoFilter] = useState('ouro');
+  const [colGabaritoFilter, setColGabaritoFilter] = useState('ouro');
+  const [quadGabaritoFilter, setQuadGabaritoFilter] = useState('ouro');
 
   const filteredDraws = useMemo(() => {
     let filtered = [...draws];
@@ -53,36 +61,10 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
 
   const zoneFailures = analysis?.zoneFailures;
 
-  const rowColStats = useMemo(() => {
-    const rows = [0, 0, 0, 0, 0, 0];
-    const cols = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    filteredDraws.forEach(d => {
-      d.dezenas.forEach(n => {
-        rows[Math.floor((n - 1) / 10)]++;
-        cols[(n - 1) % 10]++;
-      });
-    });
-    return { rows, cols };
-  }, [filteredDraws]);
-
-  const quadrantStats = useMemo(() => {
-    const q = { Q1: 0, Q2: 0, Q3: 0, Q4: 0 };
-    filteredDraws.forEach(d => {
-      d.dezenas.forEach(n => {
-        if ([1,2,3,4,5,11,12,13,14,15,21,22,23,24,25].includes(n)) q.Q1++;
-        else if ([6,7,8,9,10,16,17,18,19,20,26,27,28,29,30].includes(n)) q.Q2++;
-        else if ([31,32,33,34,35,41,42,43,44,45,51,52,53,54,55].includes(n)) q.Q3++;
-        else q.Q4++;
-      });
-    });
-    return q;
-  }, [filteredDraws]);
-
   const ioStats = analysis?.patternData?.insideOutside;
 
   const years = useMemo(() => [...new Set(draws.map(d => parseDate(d.data).getFullYear()))].sort((a,b) => b-a), [draws]);
 
-  // Calculate Zone Frequencies (Distribution)
   const zoneStats = useMemo(() => {
       const counts: Record<string, number> = {};
       const zones = ['01-09', '10-19', '20-29', '30-39', '40-49', '50-59', '60'];
@@ -101,6 +83,270 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
       });
       return counts;
   }, [filteredDraws]);
+
+  // New Zone Analysis Calcs
+  const { zonePatterns, zoneTrends, zoneFailureStats } = useMemo(() => {
+      // Use filteredDraws for interactive analysis, or base draws if user wants global hist
+      // Usually "History Analysis" implies full history or at least significant sample.
+      // Let's use draws for strict historical stats (Failures) but filteredDraws could be used for trends if filter is applied.
+      // For consistency with other tabs, using 'filteredDraws' usually reflects user intent (last 100 etc).
+      // However, "Historical Failures" needs deep history to find MAX. 
+      // Compromise: Trends uses filtered range (Recency), Failures uses FULL history (Global records).
+      
+      return {
+          zonePatterns: ZonesEngine.analyzeZonePatterns(draws), // Patterns over full history usually better to identify "common" ones
+          zoneTrends: ZonesEngine.analyzeZoneTrends(draws), // Trends needs strict chronological order, full draws is safest
+          zoneFailureStats: ZonesEngine.analyzeZoneFailures(draws) // Global records
+      };
+  }, [draws]);
+
+  // Enhanced Zone Patterns logic with Tiers
+  const enhancedZonePatterns = React.useMemo(() => {
+    if (!zonePatterns) return [];
+    
+    // Classify all patterns
+    const classified = zonePatterns.map(p => {
+        const pct = (p.count / draws.length) * 100;
+        const everyX = Math.round(draws.length / p.count);
+        
+        let classification = 'Raríssimo';
+        if (pct >= 4) classification = 'Ouro';
+        else if (pct >= 2) classification = 'Prata';
+        else if (pct >= 1) classification = 'Bronze';
+        else if (pct >= 0.5) classification = 'Raro';
+        
+        return {
+            ...p,
+            pct: pct.toFixed(2),
+            everyX,
+            classification
+        };
+    });
+
+    // Filter based on state
+    switch (zonePatternFilter) {
+      case 'ouro': return classified.filter(p => p.classification === 'Ouro');
+      case 'prata': return classified.filter(p => p.classification === 'Prata');
+      case 'bronze': return classified.filter(p => p.classification === 'Bronze');
+      case 'raro': return classified.filter(p => p.classification === 'Raro');
+      case 'rarissimo': return classified.filter(p => p.classification === 'Raríssimo');
+      case 'atrasados': 
+        return classified
+            .filter(p => p.currentDelay > p.everyX)
+            .sort((a, b) => (b.currentDelay - b.everyX) - (a.currentDelay - a.everyX));
+      default: return classified.filter(p => p.classification === 'Ouro');
+    }
+  }, [zonePatterns, zonePatternFilter, draws.length]);
+
+  // --- NOVOS RANKINGS DE GABARITOS (LINHAS, COLUNAS, QUADRANTES) ---
+
+  // 1. Ranking de Gabarito de Linhas (6 dígitos) - 5 tiers
+  const enhancedRowRankings = useMemo(() => {
+    const rawRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getRowGabarito);
+    return rawRanking.map(r => {
+      const pctValue = parseFloat(r.freq);
+      let classification = 'Raríssimo';
+      if (pctValue >= 1.0) classification = 'Ouro';
+      else if (pctValue >= 0.5) classification = 'Prata';
+      else if (pctValue >= 0.25) classification = 'Bronze';
+      else if (pctValue >= 0.1) classification = 'Raro';
+      
+      return { ...r, classification };
+    });
+  }, [draws]);
+
+  // 2. Ranking de Gabarito de Colunas (Finais) - 5 tiers
+  const enhancedColRankings = useMemo(() => {
+    const rawRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getColumnGabarito);
+    return rawRanking.map(r => {
+      const pctValue = parseFloat(r.freq);
+      let classification = 'Raríssimo';
+      if (pctValue >= 0.2) classification = 'Ouro';
+      else if (pctValue >= 0.1) classification = 'Prata';
+      else if (pctValue >= 0.05) classification = 'Bronze';
+      else if (pctValue >= 0.02) classification = 'Raro';
+      
+      return { ...r, classification };
+    });
+  }, [draws]);
+
+  // 3. Ranking de Gabarito de Quadrantes (Combinações)
+  const enhancedQuadRankings = useMemo(() => {
+    const rawRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getQuadrantGabarito);
+    return rawRanking.map(r => {
+      // Ouro: Padrões equilibrados (2-2-1-1, 2-1-2-1, 3-2-1-0)
+      // Usamos a frequência histórica para classificar
+      const pctValue = parseFloat(r.freq);
+      let classification = 'Raríssimo';
+      if (pctValue >= 10) classification = 'Ouro';
+      else if (pctValue >= 5) classification = 'Prata';
+      else if (pctValue >= 2) classification = 'Bronze';
+      else if (pctValue >= 1) classification = 'Raro';
+      
+      return { ...r, classification };
+    });
+  }, [draws]);
+
+  // Helper para filtrar rankings por classificação ou atraso
+  const getFilteredRanking = (ranking: any[], filter: string) => {
+    if (filter === 'atrasados') {
+        return ranking.filter(r => {
+            const everyX = draws.length / r.count;
+            return r.currentDelay > everyX;
+        });
+    }
+    return ranking.filter(r => r.classification.toLowerCase() === filter.toLowerCase());
+  };
+
+  // Estatísticas por tier para cada ranking
+  const zoneFilterStats = React.useMemo(() => {
+     const ranking = zonePatterns || [];
+     
+     const countByTier = (tier: string) => {
+        const classified = ranking.filter(p => {
+            const pct = (p.count / draws.length) * 100;
+            if (tier === 'Ouro') return pct >= 4;
+            if (tier === 'Prata') return pct >= 2 && pct < 4;
+            if (tier === 'Bronze') return pct >= 1 && pct < 2;
+            if (tier === 'Raro') return pct >= 0.5 && pct < 1;
+            return pct < 0.5;
+        });
+        const sumFreq = classified.reduce((acc, p) => acc + p.count, 0);
+        return {
+            count: classified.length,
+            sumFreq,
+            pct: ((sumFreq / draws.length) * 100).toFixed(1)
+        };
+     };
+
+     const atrasadosCount = ranking.filter(p => {
+        const everyX = draws.length / p.count;
+        return p.currentDelay > everyX;
+     }).length;
+
+     return {
+        ouro: countByTier('Ouro'),
+        prata: countByTier('Prata'),
+        bronze: countByTier('Bronze'),
+        raro: countByTier('Raro'),
+        rarissimo: countByTier('Raríssimo'),
+        atrasados: { count: atrasadosCount, pct: '0', sumFreq: 0 }
+     };
+  }, [zonePatterns, draws.length]);
+
+  // Estatísticas para Gabaritos de Linhas
+  const rowFilterStats = React.useMemo(() => {
+    const calcTierStats = (tier: string) => {
+      const filtered = enhancedRowRankings.filter(r => r.classification === tier);
+      const sumFreq = filtered.reduce((acc, r) => acc + r.count, 0);
+      return {
+        count: filtered.length,
+        sumFreq,
+        pct: ((sumFreq / draws.length) * 100).toFixed(1)
+      };
+    };
+    
+    const atrasadosCount = enhancedRowRankings.filter(r => {
+        const everyX = draws.length / r.count;
+        return r.currentDelay > everyX;
+    }).length;
+
+    return {
+      ouro: calcTierStats('Ouro'),
+      prata: calcTierStats('Prata'),
+      bronze: calcTierStats('Bronze'),
+      raro: calcTierStats('Raro'),
+      rarissimo: calcTierStats('Raríssimo'),
+      atrasados: { count: atrasadosCount, pct: '0', sumFreq: 0 }
+    };
+  }, [enhancedRowRankings, draws.length]);
+
+  // Estatísticas para Gabaritos de Colunas
+  const colFilterStats = React.useMemo(() => {
+    const calcTierStats = (tier: string) => {
+      const filtered = enhancedColRankings.filter(r => r.classification === tier);
+      const sumFreq = filtered.reduce((acc, r) => acc + r.count, 0);
+      return {
+        count: filtered.length,
+        sumFreq,
+        pct: ((sumFreq / draws.length) * 100).toFixed(1)
+      };
+    };
+
+    const atrasadosCount = enhancedColRankings.filter(r => {
+        const everyX = draws.length / r.count;
+        return r.currentDelay > everyX;
+    }).length;
+
+    return {
+      ouro: calcTierStats('Ouro'),
+      prata: calcTierStats('Prata'),
+      bronze: calcTierStats('Bronze'),
+      raro: calcTierStats('Raro'),
+      rarissimo: calcTierStats('Raríssimo'),
+      atrasados: { count: atrasadosCount, pct: '0', sumFreq: 0 }
+    };
+  }, [enhancedColRankings, draws.length]);
+
+  // Estatísticas para Gabaritos de Quadrantes
+  const quadFilterStats = React.useMemo(() => {
+    const calcTierStats = (tier: string) => {
+      const filtered = enhancedQuadRankings.filter(r => r.classification === tier);
+      const sumFreq = filtered.reduce((acc, r) => acc + r.count, 0);
+      return {
+        count: filtered.length,
+        sumFreq,
+        pct: ((sumFreq / draws.length) * 100).toFixed(1)
+      };
+    };
+
+    const atrasadosCount = enhancedQuadRankings.filter(r => {
+        const everyX = draws.length / r.count;
+        return r.currentDelay > everyX;
+    }).length;
+
+    return {
+      ouro: calcTierStats('Ouro'),
+      prata: calcTierStats('Prata'),
+      bronze: calcTierStats('Bronze'),
+      raro: calcTierStats('Raro'),
+      rarissimo: calcTierStats('Raríssimo'),
+      atrasados: { count: atrasadosCount, pct: '0', sumFreq: 0 }
+    };
+  }, [enhancedQuadRankings, draws.length]);
+
+  // Cálculo de combinações únicas de PRESENÇA de zonas (para viabilidade)
+  const uniqueZoneCombinations = React.useMemo(() => {
+    const combinations = new Set<string>();
+    draws.forEach(d => {
+      // Marcar quais zonas têm pelo menos 1 número
+      const zonePresence = [false, false, false, false, false, false];
+      d.dezenas.forEach(n => {
+        const zoneIdx = Math.floor((n - 1) / 10);
+        if (zoneIdx >= 0 && zoneIdx < 6) zonePresence[zoneIdx] = true;
+      });
+      // Criar chave binária (ex: "101101" = zonas 0,2,3,5 presentes)
+      const key = zonePresence.map(p => p ? '1' : '0').join('');
+      combinations.add(key);
+    });
+    return combinations.size;
+  }, [draws]);
+
+  // Funções auxiliares para formatar gabaritos (apenas visual, não afeta lógica)
+  const formatRowGabarito = (pattern: string) => {
+    // "211200" -> "L1-2, L2-1, L3-1, L4-2, L5-0, L6-0"
+    return pattern.split('').map((count, idx) => `L${idx + 1}-${count}`).join(', ');
+  };
+
+  const formatColGabarito = (pattern: string) => {
+    // "1-0-2-1-0-1-0-0-1-0" -> "C1-1, C2-0, C3-2..."
+    return pattern.split('-').map((count, idx) => `C${idx + 1}-${count}`).join(', ');
+  };
+
+  const formatQuadGabarito = (pattern: string) => {
+    // "2-1-2-1" -> "Q1-2, Q2-1, Q3-2, Q4-1"
+    return pattern.split('-').map((count, idx) => `Q${idx + 1}-${count}`).join(', ');
+  };
 
   return (
     <div className="space-y-6 animate-fadeIn pb-10">
@@ -166,6 +412,83 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-emerald-400"></span> Frio (20-40%)</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-blue-300"></span> Raro</span>
         </div>
+      </div>
+
+      {/* MAPA DE CALOR DOS QUADRANTES - Movido para cá */}
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3 mb-6">
+              <LayoutGrid size={24} className="text-amber-600" /> Mapa de Calor: Quadrantes do Volante
+          </h3>
+          <div className="grid grid-cols-2 gap-4">
+              {/* Grid Visual 6x10 com Quadrantes */}
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                  <div className="grid grid-cols-10 gap-0.5" style={{ aspectRatio: '10/6' }}>
+                      {Array.from({ length: 60 }, (_, i) => {
+                          const num = i + 1;
+                          const count = filteredDraws.reduce((acc, d) => acc + (d.dezenas.includes(num) ? 1 : 0), 0);
+                          const maxCount = Math.max(...Array.from({ length: 60 }, (_, j) => 
+                              filteredDraws.reduce((acc, d) => acc + (d.dezenas.includes(j + 1) ? 1 : 0), 0)
+                          )) || 1;
+                          const intensity = count / maxCount;
+                          
+                          // Determinar quadrante para borda
+                          const row = Math.floor(i / 10);
+                          const col = i % 10;
+                          const borderRight = col === 4 && row < 6;
+                          const borderBottom = row === 2;
+                          
+                          return (
+                              <div 
+                                  key={num}
+                                  className={`flex items-center justify-center text-[8px] font-bold rounded-sm transition-all hover:scale-110 hover:z-10 ${
+                                      borderRight ? 'border-r-2 border-amber-400' : ''
+                                  } ${borderBottom ? 'border-b-2 border-amber-400' : ''}`}
+                                  style={{
+                                      backgroundColor: `rgba(245, 158, 11, ${0.1 + intensity * 0.8})`,
+                                      color: intensity > 0.5 ? 'white' : 'rgb(71, 85, 105)'
+                                  }}
+                                  title={`${num}: ${count}x (${((count / (filteredDraws.length || 1)) * 100).toFixed(1)}%)`}
+                              >
+                                  {num.toString().padStart(2, '0')}
+                              </div>
+                          );
+                      })}
+                  </div>
+                  <div className="flex justify-center gap-4 mt-4 text-[9px] font-bold text-slate-500">
+                      <span className="flex items-center gap-1">
+                          <div className="w-3 h-3 rounded" style={{ backgroundColor: 'rgba(245, 158, 11, 0.2)' }}></div> Frio
+                      </span>
+                      <span className="flex items-center gap-1">
+                          <div className="w-3 h-3 rounded" style={{ backgroundColor: 'rgba(245, 158, 11, 0.9)' }}></div> Quente
+                      </span>
+                  </div>
+              </div>
+              
+              {/* Stats dos 4 Quadrantes */}
+              <div className="grid grid-cols-2 gap-3">
+                  {[
+                      { name: 'Q1', label: 'Superior Esquerdo', nums: [1,2,3,4,5,11,12,13,14,15,21,22,23,24,25], color: 'emerald' },
+                      { name: 'Q2', label: 'Superior Direito', nums: [6,7,8,9,10,16,17,18,19,20,26,27,28,29,30], color: 'blue' },
+                      { name: 'Q3', label: 'Inferior Esquerdo', nums: [31,32,33,34,35,41,42,43,44,45,51,52,53,54,55], color: 'amber' },
+                      { name: 'Q4', label: 'Inferior Direito', nums: [36,37,38,39,40,46,47,48,49,50,56,57,58,59,60], color: 'purple' }
+                  ].map(quad => {
+                      const count = filteredDraws.reduce((acc, d) => acc + d.dezenas.filter(n => quad.nums.includes(n)).length, 0);
+                      const total = filteredDraws.length * 6;
+                      const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0';
+                      const avgPerDraw = filteredDraws.length > 0 ? (count / filteredDraws.length).toFixed(1) : '0';
+                      
+                      return (
+                          <div key={quad.name} className={`bg-${quad.color}-50 border border-${quad.color}-100 p-4 rounded-xl`}>
+                              <div className={`text-lg font-black text-${quad.color}-600`}>{quad.name}</div>
+                              <div className="text-[10px] font-bold text-slate-500 mb-2">{quad.label}</div>
+                              <div className="text-2xl font-black text-slate-800">{avgPerDraw}</div>
+                              <div className="text-[10px] text-slate-500">dezenas/sorteio</div>
+                              <div className={`text-sm font-bold text-${quad.color}-600 mt-1`}>{pct}%</div>
+                          </div>
+                      );
+                  })}
+              </div>
+          </div>
       </div>
 
       {/* Inside/Outside Section - Legacy Style Import */}
@@ -420,64 +743,816 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
             </>
         )}
       </div>
+      
+      {/* --- NEW SECTIONS: ANÁLISE AVANÇADA DE ZONAS (Separated Card) --- */}
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <h3 className="text-xl font-black italic mb-6 flex items-center gap-2 underline decoration-indigo-500 decoration-4 underline-offset-4 uppercase">
+            <Target size={22} className="text-slate-800" /> Análise Avançada de Zonas
+        </h3>
 
-      {/* Row, Col, Quadrant Grid for Games Logic */}
-      <div className="grid md:grid-cols-3 gap-6">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-             <h3 className="font-black text-slate-800 mb-4 flex items-center gap-2 italic uppercase">
-                <LayoutGrid size={18} /> Quadrantes
-             </h3>
-             <div className="grid grid-cols-2 gap-3">
-                {Object.entries(quadrantStats).map(([q, count]) => (
-                    <div key={q} className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex flex-col items-center">
-                        <span className="text-[10px] font-black text-slate-400 uppercase">{q}</span>
-                        <span className="text-xl font-black text-slate-800">{count}</span>
-                        <span className="text-[10px] font-bold text-slate-500">{(count/(filteredDraws.length*6)*100).toFixed(1)}%</span>
-                    </div>
-                ))}
-             </div>
-          </div>
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 col-span-1 md:col-span-2">
-             <h3 className="font-black text-slate-800 mb-6 flex items-center gap-2 italic uppercase">
-                Análise de Linhas e Colunas (Tendências)
-             </h3>
-             <div className="space-y-6">
-                <div className="space-y-2">
-                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Frequência por Linha (L1-L6)</div>
-                   <div className="grid grid-cols-6 gap-2">
-                      {rowColStats.rows.map((v, i) => {
-                          const pct = (v / (filteredDraws.length * 6 || 1) * 100);
-                          const isHot = pct > 20; // > 20% (avg 16.6%)
-                          const isCold = pct < 12; // < 12%
-                          return (
-                          <div key={i} className={`p-2 rounded-lg border flex flex-col items-center ${isHot ? 'bg-red-50 border-red-100' : isCold ? 'bg-blue-50 border-blue-100' : 'bg-slate-50 border-slate-100'}`}>
-                             <div className="text-[9px] font-black text-slate-400">L{i+1}</div>
-                             <div className={`text-sm font-black ${isHot ? 'text-red-600' : isCold ? 'text-blue-600' : 'text-slate-800'}`}>{v}</div>
-                             <div className="text-[9px] font-bold text-slate-500 mb-1">{pct.toFixed(1)}%</div>
-                             <div className="w-full bg-slate-200 h-1 rounded-full overflow-hidden">
-                                <div className={`${isHot ? 'bg-red-500' : isCold ? 'bg-blue-400' : 'bg-emerald-500'} h-full`} style={{ width: `${(v / Math.max(...rowColStats.rows)) * 100}%` }}></div>
+        {/* 1. Zone Trends Dashboard */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+            <h4 className="font-bold text-slate-700 text-sm flex items-center gap-2 uppercase">
+                <Target size={16} /> Tendências Recentes (Força & Alternância) (ÚLTIMOS 10 SORTEIOS)
+            </h4>
+            
+            {/* Legend Row */}
+            <div className="flex flex-wrap gap-3 text-[9px] font-black uppercase tracking-wider text-slate-400 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-100">
+                <span className="flex items-center gap-1"><span className="text-red-500">🔥</span> Pelando (8+)</span>
+                <span className="flex items-center gap-1"><span className="text-orange-400">☀️</span> Quente (6+)</span>
+                <span className="flex items-center gap-1"><span className="text-blue-400">❄️</span> Fria (2-)</span>
+                <span className="flex items-center gap-1"><span className="text-indigo-400">⚡</span> Alternando</span>
+            </div>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-8">
+             {['01-09', '10-19', '20-29', '30-39', '40-49', '50-59', '60'].map((z, i) => {
+                 const trend = zoneTrends[z];
+                 
+                 // Colors array matching the Cycle/Failures logic
+                 const colors = ['bg-blue-50', 'bg-emerald-50', 'bg-yellow-50', 'bg-orange-50', 'bg-red-50', 'bg-purple-50', 'bg-pink-50'];
+                 const borderColors = ['border-blue-200', 'border-emerald-200', 'border-yellow-200', 'border-orange-200', 'border-red-200', 'border-purple-200', 'border-pink-200'];
+                 const textColors = ['text-blue-700', 'text-emerald-700', 'text-yellow-700', 'text-orange-700', 'text-red-700', 'text-purple-700', 'text-pink-700'];
+
+                 return (
+                     <div key={z} className={`${colors[i]} ${borderColors[i]} border p-3 rounded-xl shadow-sm flex flex-col items-center transition hover:scale-105`}>
+                         <div className={`text-[10px] font-black uppercase mb-1 ${textColors[i]}`}>Z{i} ({z})</div>
+                         <div className="flex items-center gap-1 mb-1">
+                            <span className={`text-xl font-black ${textColors[i]}`}>
+                                {trend.streak > 0 ? `+${trend.streak}` : trend.streak}
+                            </span>
+                         </div>
+                         <span className="text-[9px] text-slate-500 font-bold uppercase mb-1">{trend.streak > 0 ? 'Jogos' : 'Falhas'}</span>
+                         <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/50 border border-black/5 ${textColors[i]}`}>
+                             {trend.status}
+                         </span>
+                     </div>
+                 );
+             })}
+        </div>
+
+        {/* 2. Failure Analysis (Deep Dive) - Table Style */}
+        <h4 className="font-bold text-slate-700 mt-8 mb-4 text-sm flex items-center gap-2 uppercase border-t pt-6 border-slate-100">
+            <AlertCircle size={16} /> Histórico de Falhas (Recordes)
+        </h4>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-8">
+            {['01-09', '10-19', '20-29', '30-39', '40-49', '50-59', '60'].map((z, i) => {
+                const stats = zoneFailureStats[z];
+                const currentFail = -(zoneTrends[z].streak < 0 ? zoneTrends[z].streak : 0);
+                const risk = currentFail >= stats.avgSequence ? (currentFail >= stats.maxSequence ? 'critical' : 'high') : 'normal';
+                
+                const colors = ['bg-blue-50', 'bg-emerald-50', 'bg-yellow-50', 'bg-orange-50', 'bg-red-50', 'bg-purple-50', 'bg-pink-50'];
+                const borderColors = ['border-blue-200', 'border-emerald-200', 'border-yellow-200', 'border-orange-200', 'border-red-200', 'border-purple-200', 'border-pink-200'];
+                const textColors = ['text-blue-700', 'text-emerald-700', 'text-yellow-700', 'text-orange-700', 'text-red-700', 'text-purple-700', 'text-pink-700'];
+
+                return (
+                    <div key={z} className={`${colors[i]} ${borderColors[i]} border p-3 rounded-xl shadow-sm flex flex-col transition hover:shadow-md ${risk !== 'normal' ? 'ring-2 ring-red-400/30' : ''}`}>
+                        <div className="flex justify-center items-center mb-2 relative">
+                            <span className={`text-[10px] font-black uppercase ${textColors[i]} text-center`}>Z{i} ({z})</span>
+                            {risk === 'critical' && <AlertCircle size={10} className="text-red-600 animate-pulse absolute right-0" />}
+                        </div>
+                        <div className="flex flex-col items-center">
+                            <span className={`text-2xl font-black ${currentFail > stats.avgSequence ? 'text-red-600' : 'text-slate-800'}`}>
+                                {currentFail > 0 ? currentFail : '-'}
+                            </span>
+                            <span className="text-[8px] text-slate-500 font-bold uppercase">Atraso Atual</span>
+                        </div>
+                        <div className="mt-3 pt-2 border-t border-black/5 flex flex-col gap-1">
+                             <div className="flex justify-between text-[9px] font-medium text-slate-500">
+                                <span>Média:</span>
+                                <span className="font-bold">{stats.avgSequence}</span>
                              </div>
-                          </div>
-                      )})}
-                   </div>
+                             <div className="flex justify-between text-[9px] font-medium text-slate-500">
+                                <span>Recorde:</span>
+                                <span className="font-bold">{stats.maxSequence}</span>
+                             </div>
+                        </div>
+                        <div className="mt-2 text-center">
+                            {risk === 'critical' && <span className="text-[8px] font-black text-red-600 tracking-tighter uppercase">Recorrência Máx!</span>}
+                            {risk === 'high' && <span className="text-[8px] font-black text-amber-600 tracking-tighter uppercase">Atrasado</span>}
+                            {risk === 'normal' && <span className="text-[8px] font-black text-emerald-600/50 uppercase">Normal</span>}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+      </div>
+
+      {/* 3. Zone Patterns Section (Dedicated Card) */}
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mt-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+            <div>
+                <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                    <Layers size={24} className="text-indigo-600" /> Padrões de Zonas
+                </h3>
+                <p className="text-slate-400 text-xs mt-1">Combinações de zonas classificadas por temperatura e frequência histórica</p>
+            </div>
+            
+            <div className="flex flex-col items-end gap-2">
+                <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-100 flex-wrap gap-1 justify-end">
+                    {[
+                        { id: 'ouro', label: `Ouro ${zoneFilterStats.ouro.pct}% (${zoneFilterStats.ouro.count})` },
+                        { id: 'prata', label: `Prata ${zoneFilterStats.prata.pct}% (${zoneFilterStats.prata.count})` },
+                        { id: 'bronze', label: `Bronze ${zoneFilterStats.bronze.pct}% (${zoneFilterStats.bronze.count})` },
+                        { id: 'raro', label: `Raro ${zoneFilterStats.raro.pct}% (${zoneFilterStats.raro.count})` },
+                        { id: 'rarissimo', label: `Raríssimo ${zoneFilterStats.rarissimo.pct}% (${zoneFilterStats.rarissimo.count})` }
+                    ].map(f => (
+                        <button
+                            key={f.id}
+                            onClick={() => setZonePatternFilter(f.id)}
+                            className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition whitespace-nowrap ${
+                                zonePatternFilter === f.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200'
+                            }`}
+                        >
+                            {f.label}
+                        </button>
+                    ))}
                 </div>
+                
+                <button
+                    onClick={() => setZonePatternFilter('atrasados')}
+                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition border ${
+                        zonePatternFilter === 'atrasados' 
+                            ? 'bg-amber-500 text-white border-amber-600 shadow-md' 
+                            : 'text-amber-500 border-amber-200 hover:bg-amber-50'
+                    }`}
+                >
+                    Padrões Atrasados ({zoneFilterStats.atrasados.count})
+                </button>
+            </div>
+        </div>
+        
+        {/* Legenda explicativa Zonas */}
+        <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-xl mb-8">
+            <div className="flex items-center gap-2 mb-3">
+                <div className="w-2 h-2 bg-indigo-500 rounded-full"></div>
+                <span className="text-xs font-black text-indigo-700 uppercase">Legenda e Classificação de Zonas (Base 3.000 jogos)</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
-                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Frequência por Coluna (C1-C10)</div>
-                   <div className="grid grid-cols-10 gap-2">
-                      {rowColStats.cols.map((v, i) => {
-                          const pct = (v / (filteredDraws.length * 6 || 1) * 100);
-                          const isHot = pct > 13; // > 13% (avg 10%)
-                          const isCold = pct < 7; // < 7%
-                          return (
-                          <div key={i} className={`p-2 rounded-lg border flex flex-col items-center ${isHot ? 'bg-red-50 border-red-100' : isCold ? 'bg-blue-50 border-blue-100' : 'bg-slate-50 border-slate-100'}`}>
-                             <div className="text-[9px] font-black text-slate-400">C{i+1}</div>
-                             <div className={`text-sm font-black ${isHot ? 'text-red-600' : isCold ? 'text-blue-600' : 'text-slate-800'}`}>{v}</div>
-                             <div className="text-[9px] font-bold text-slate-500">{pct.toFixed(1)}%</div>
-                          </div>
-                      )})}
-                   </div>
+                    <p className="text-[10px] text-indigo-800 font-bold uppercase tracking-tight">Definição das Zonas:</p>
+                    <p className="text-[10px] text-slate-600 leading-relaxed grid grid-cols-2 gap-x-2">
+                        <span><strong>Z0:</strong> 01-09</span> <span><strong>Z1:</strong> 10-19</span>
+                        <span><strong>Z2:</strong> 20-29</span> <span><strong>Z3:</strong> 30-39</span>
+                        <span><strong>Z4:</strong> 40-49</span> <span><strong>Z5:</strong> 50-59</span>
+                        <span className="col-span-2"><strong>Z6:</strong> 60</span>
+                    </p>
                 </div>
-             </div>
+                <div className="space-y-2 border-l border-indigo-100 pl-4">
+                    <p className="text-[10px] text-indigo-800 font-bold uppercase tracking-tight">Tiers de Frequência:</p>
+                    <p className="text-[10px] text-slate-600 leading-relaxed">
+                        <span className="text-yellow-600 font-black">Ouro:</span> ≥ 4.0% ({Math.floor(draws.length * 0.04)}+ ocorrências) <br/>
+                        <span className="text-slate-500 font-black">Prata:</span> 2.0% a 3.9% ({Math.floor(draws.length * 0.02)}-{Math.floor(draws.length * 0.04) - 1}) <br/>
+                        <span className="text-orange-600 font-black">Bronze:</span> 1.0% a 1.9% ({Math.floor(draws.length * 0.01)}-{Math.floor(draws.length * 0.02) - 1})
+                    </p>
+                </div>
+                <div className="bg-white/50 p-3 rounded-lg border border-indigo-100 flex flex-col justify-center">
+                    <p className="text-[10px] text-amber-700 font-black uppercase mb-1 flex items-center gap-1">
+                        <AlertCircle size={12} /> Alerta Pintado (Âmbar)
+                    </p>
+                    <p className="text-[9px] text-slate-500 leading-tight">
+                        Quando o <strong>Atraso Atual</strong> supera a <strong>Média (1 a cada X)</strong>, o card fica destacado em âmbar indicando pressão de retorno.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
+            {enhancedZonePatterns.map((p, i) => {
+                const simplifiedName = p.pattern
+                    .split(', ')
+                    .map(z => {
+                        if (z === '01-09') return 'Z0';
+                        if (z === '10-19') return 'Z1';
+                        if (z === '20-29') return 'Z2';
+                        if (z === '30-39') return 'Z3';
+                        if (z === '40-49') return 'Z4';
+                        if (z === '50-59') return 'Z5';
+                        if (z === '60') return 'Z6';
+                        return z;
+                    })
+                    .join(', ');
+
+                const isLate = p.currentDelay > p.everyX;
+                
+                return (
+                    <div key={i} className={`border p-4 rounded-2xl transition group flex flex-col justify-between ${
+                        isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
+                    }`}>
+                        <div>
+                            <div className="flex justify-between items-start mb-2">
+                                <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${
+                                    p.classification === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
+                                    p.classification === 'Prata' ? 'bg-slate-300 text-slate-800' : 
+                                    p.classification === 'Bronze' ? 'bg-orange-400 text-white' : 
+                                    p.classification === 'Raro' ? 'bg-indigo-400 text-white' : 'bg-slate-600 text-slate-300'
+                                }`}>
+                                    {p.classification}
+                                </span>
+                                <span className="text-[9px] text-slate-400 font-bold uppercase">{p.count}x ocorrências</span>
+                            </div>
+                            <div className="text-sm font-black text-slate-700 group-hover:text-indigo-600 transition mb-3 tracking-tighter">
+                                {simplifiedName}
+                            </div>
+                        </div>
+                        <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-100'}`}>
+                            <div className="flex flex-col">
+                                <div className="text-xl font-black text-indigo-600 leading-none">{p.pct}%</div>
+                                <div className="flex gap-2 text-[8px] font-bold uppercase mt-1.5">
+                                    <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={isLate ? "text-amber-900" : "text-slate-700"}>{p.everyX}</span></span>
+                                    <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
+                                        {isLate && <AlertCircle size={10} />}
+                                        Atraso: <span className={isLate ? "text-amber-700 font-black italic" : "text-slate-600"}>{p.currentDelay}</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div className={`text-[8px] font-black text-right uppercase tracking-tighter ${isLate ? "text-amber-600" : "text-slate-400"}`}>
+                                1x a cada <br/> {p.everyX} sorteios
+                            </div>
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+      </div>
+      {/* 4. Advanced Distribution Dashboards */}
+      <div className="grid grid-cols-1 gap-8 mb-8">
+          
+          {/* A. Ranking de Gabaritos de Linhas */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                  <div>
+                      <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                          <LayoutGrid size={24} className="text-emerald-600" /> Gabaritos de Linhas
+                      </h3>
+                      <p className="text-slate-400 text-xs mt-1">Ocupação das 6 faixas de dezenas (01-10 até 51-60)</p>
+                  </div>
+                   <div className="flex flex-col items-end gap-2">
+                       <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-100 flex-wrap gap-1 justify-end">
+                           {(['Ouro', 'Prata', 'Bronze', 'Raro', 'Raríssimo'] as const).map(tier => {
+                               const tierKey = tier.toLowerCase().replace('í', 'i') as keyof typeof rowFilterStats;
+                               const stats = rowFilterStats[tierKey];
+                               return (
+                                   <button
+                                       key={tier}
+                                       onClick={() => setRowGabaritoFilter(tier.toLowerCase())}
+                                       className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition ${
+                                           rowGabaritoFilter === tier.toLowerCase() ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200'
+                                       }`}
+                                   >
+                                       {tier} ({stats?.count || 0}) <span className="opacity-70">{stats?.pct || '0'}%</span>
+                                   </button>
+                               );
+                           })}
+                       </div>
+                       <button
+                           onClick={() => setRowGabaritoFilter('atrasados')}
+                           className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition border ${
+                               rowGabaritoFilter === 'atrasados' 
+                                   ? 'bg-amber-500 text-white border-amber-600 shadow-md' 
+                                   : 'text-amber-500 border-amber-200 hover:bg-amber-50'
+                           }`}
+                       >
+                           Padrões Atrasados ({rowFilterStats.atrasados.count})
+                       </button>
+                   </div>
+              </div>
+
+              {/* Legenda explicativa Linhas */}
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl mb-4">
+                  <div className="flex flex-col md:flex-row justify-between gap-4">
+                      <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                              <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                              <span className="text-xs font-black text-emerald-700 uppercase">Legenda e Classificação de Linhas</span>
+                          </div>
+                          <p className="text-[10px] text-slate-600 leading-relaxed mb-2">
+                              <strong>L1</strong> a <strong>L6</strong> = Linhas 01-10 até 51-60. O número após o hífen indica dezenas na linha.
+                          </p>
+                          <p className="text-[10px] text-slate-500 leading-tight italic">
+                              <span className="text-yellow-600 font-black">Ouro:</span> ≥ 1.0% ({Math.floor(draws.length * 0.01)}+ jogos) | 
+                              <span className="text-slate-500 font-black mx-1">Prata:</span> ≥ 0.5% ({Math.floor(draws.length * 0.005)}+) | 
+                              <span className="text-orange-600 font-black">Bronze:</span> ≥ 0.25% ({Math.floor(draws.length * 0.0025)}+)
+                          </p>
+                      </div>
+                      <div className="md:w-72 bg-white/50 p-2 rounded-lg border border-emerald-100 flex flex-col justify-center">
+                          <p className="text-[10px] text-amber-700 font-black uppercase mb-1 flex items-center gap-1">
+                              <AlertCircle size={12} /> Alerta Pintado (Âmbar)
+                          </p>
+                          <p className="text-[9px] text-slate-500 leading-tight">
+                              Quando o <strong>Atraso Atual</strong> supera a <strong>Média (1 a cada X)</strong>, o card fica destacado em âmbar indicando pressão de retorno.
+                          </p>
+                      </div>
+                  </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                   {getFilteredRanking(enhancedRowRankings, rowGabaritoFilter).map((r, i) => {
+                       const avgInterval = r.count > 0 ? Math.round(draws.length / r.count) : 0;
+                       const isLate = r.currentDelay > avgInterval;
+                       return (
+                           <div key={i} className={`p-4 rounded-2xl group transition hover:shadow-md border flex flex-col justify-between ${
+                               isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-emerald-200'
+                           }`}>
+                               <div>
+                                   <div className="flex justify-between items-start mb-2">
+                                         <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${
+                                             r.classification === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
+                                             r.classification === 'Prata' ? 'bg-slate-300 text-slate-800' : 
+                                             r.classification === 'Bronze' ? 'bg-orange-400 text-white' : 
+                                             r.classification === 'Raro' ? 'bg-indigo-400 text-white' :
+                                             'bg-slate-600 text-slate-200'
+                                         }`}>
+                                             {r.classification}
+                                         </span>
+                                         <span className="text-[9px] text-slate-400 font-bold uppercase">{r.count}x ocorrências</span>
+                                   </div>
+                                   
+                                   {/* Padrão formatado */}
+                                   <div className="text-[10px] font-bold text-slate-700 font-mono mb-3 p-2 bg-white rounded-lg border border-slate-200 leading-relaxed shadow-sm">
+                                       {formatRowGabarito(r.name)}
+                                   </div>
+                               </div>
+                               
+                               {/* Estatísticas Estilo Zonas */}
+                               <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-100'}`}>
+                                   <div className="flex flex-col">
+                                       <div className="text-xl font-black text-emerald-600 leading-none">{r.freq}</div>
+                                       <div className="flex gap-2 text-[8px] font-bold uppercase mt-1.5">
+                                            <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={isLate ? "text-amber-900" : "text-slate-700"}>{avgInterval}</span></span>
+                                            <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
+                                                {isLate && <AlertCircle size={10} />}
+                                                Atraso: <span className={isLate ? "text-amber-700 font-black italic" : "text-slate-600"}>{r.currentDelay}</span>
+                                            </span>
+                                       </div>
+                                   </div>
+                                   <div className="text-right flex flex-col items-end gap-1">
+                                       <div className={`text-[8px] font-black uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-700`}>
+                                            {r.emptySpaces} Linhas Vazias
+                                       </div>
+                                       <div className={`text-[8px] font-black uppercase tracking-tighter ${isLate ? "text-amber-600" : "text-slate-400"}`}>
+                                            1x a cada {avgInterval} sorteios
+                                       </div>
+                                   </div>
+                               </div>
+                           </div>
+                       );
+                   })}
+              </div>
+          </div>
+
+          {/* B. Ranking de Gabaritos de Colunas (Finais) */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                  <div>
+                      <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                          <Target size={24} className="text-purple-600" /> Gabaritos de Colunas
+                      </h3>
+                      <p className="text-slate-400 text-xs mt-1">Ocupação das 10 colunas (Finais de 1 a 0)</p>
+                  </div>
+                   <div className="flex flex-col items-end gap-2">
+                       <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-100 flex-wrap gap-1 justify-end">
+                           {(['Ouro', 'Prata', 'Bronze', 'Raro', 'Raríssimo'] as const).map(tier => {
+                               const tierKey = tier.toLowerCase().replace('í', 'i') as keyof typeof colFilterStats;
+                               const stats = colFilterStats[tierKey];
+                               return (
+                                   <button
+                                       key={tier}
+                                       onClick={() => setColGabaritoFilter(tier.toLowerCase())}
+                                       className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition ${
+                                           colGabaritoFilter === tier.toLowerCase() ? 'bg-purple-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200'
+                                       }`}
+                                   >
+                                       {tier} ({stats?.count || 0}) <span className="opacity-70">{stats?.pct || '0'}%</span>
+                                   </button>
+                               );
+                           })}
+                       </div>
+                       <button
+                           onClick={() => setColGabaritoFilter('atrasados')}
+                           className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition border ${
+                               colGabaritoFilter === 'atrasados' 
+                                   ? 'bg-amber-500 text-white border-amber-600 shadow-md' 
+                                   : 'text-amber-500 border-amber-200 hover:bg-amber-50'
+                           }`}
+                       >
+                           Padrões Atrasados ({colFilterStats.atrasados.count})
+                       </button>
+                   </div>
+              </div>
+
+              {/* Legenda explicativa Colunas */}
+              <div className="bg-purple-50 border border-purple-200 p-3 rounded-xl mb-4">
+                  <div className="flex flex-col md:flex-row justify-between gap-4">
+                      <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                              <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                              <span className="text-xs font-black text-purple-700 uppercase">Legenda e Classificação de Colunas</span>
+                          </div>
+                          <p className="text-[10px] text-slate-600 leading-relaxed mb-2">
+                              <strong>C1</strong> a <strong>C10</strong> = Colunas (Finais 1 a 0). O número após o hífen indica dezenas na coluna.
+                          </p>
+                          <p className="text-[10px] text-slate-500 leading-tight italic">
+                              <span className="text-yellow-600 font-black">Ouro:</span> ≥ 0.2% ({Math.floor(draws.length * 0.002)}+ jogos) | 
+                              <span className="text-slate-500 font-black mx-1">Prata:</span> ≥ 0.1% ({Math.floor(draws.length * 0.001)}+) | 
+                              <span className="text-orange-600 font-black">Bronze:</span> ≥ 0.05% ({Math.floor(draws.length * 0.0005)}+)
+                          </p>
+                      </div>
+                      <div className="md:w-72 bg-white/50 p-2 rounded-lg border border-purple-100 flex flex-col justify-center">
+                          <p className="text-[10px] text-amber-700 font-black uppercase mb-1 flex items-center gap-1">
+                              <AlertCircle size={12} /> Alerta Pintado (Âmbar)
+                          </p>
+                          <p className="text-[9px] text-slate-500 leading-tight">
+                              Quando o <strong>Atraso Atual</strong> supera a <strong>Média (1 a cada X)</strong>, o card fica destacado em âmbar indicando pressão de retorno.
+                          </p>
+                      </div>
+                  </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                   {getFilteredRanking(enhancedColRankings, colGabaritoFilter).map((r, i) => {
+                       const avgInterval = r.count > 0 ? Math.round(draws.length / r.count) : 0;
+                       const isLate = r.currentDelay > avgInterval;
+                       return (
+                           <div key={i} className={`p-4 rounded-2xl group transition hover:shadow-md border flex flex-col justify-between ${
+                               isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-purple-200'
+                           }`}>
+                               <div>
+                                   <div className="flex justify-between items-start mb-2">
+                                         <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${
+                                             r.classification === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
+                                             r.classification === 'Prata' ? 'bg-slate-300 text-slate-800' : 
+                                             r.classification === 'Bronze' ? 'bg-orange-400 text-white' : 
+                                             r.classification === 'Raro' ? 'bg-purple-400 text-white' :
+                                             'bg-slate-600 text-slate-200'
+                                         }`}>
+                                             {r.classification}
+                                         </span>
+                                         <span className="text-[9px] text-slate-400 font-bold uppercase">{r.count}x ocorrências</span>
+                                   </div>
+                                   
+                                   {/* Padrão formatado */}
+                                   <div className="text-[10px] font-bold text-slate-700 font-mono mb-3 p-2 bg-white rounded-lg border border-slate-200 leading-relaxed shadow-sm">
+                                       {formatColGabarito(r.name)}
+                                   </div>
+                               </div>
+                               
+                               {/* Estatísticas Estilo Zonas */}
+                               <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-100'}`}>
+                                   <div className="flex flex-col">
+                                       <div className="text-xl font-black text-purple-600 leading-none">{r.freq}</div>
+                                       <div className="flex gap-2 text-[8px] font-bold uppercase mt-1.5">
+                                            <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={isLate ? "text-amber-900" : "text-slate-700"}>{avgInterval}</span></span>
+                                            <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
+                                                {isLate && <AlertCircle size={10} />}
+                                                Atraso: <span className={isLate ? "text-amber-700 font-black italic" : "text-slate-600"}>{r.currentDelay}</span>
+                                            </span>
+                                       </div>
+                                   </div>
+                                   <div className="text-right flex flex-col items-end gap-1">
+                                       <div className={`text-[8px] font-black uppercase px-2 py-0.5 rounded bg-purple-100 text-purple-700`}>
+                                            {r.emptySpaces} Colunas Vazias
+                                       </div>
+                                       <div className={`text-[8px] font-black uppercase tracking-tighter ${isLate ? "text-amber-600" : "text-slate-400"}`}>
+                                            1x a cada {avgInterval} sorteios
+                                       </div>
+                                   </div>
+                               </div>
+                           </div>
+                       );
+                   })}
+              </div>
+          </div>
+
+          {/* C. Ranking de Gabaritos de Quadrantes (Geométrico) */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                  <div>
+                      <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                          <LayoutGrid size={24} className="text-amber-600" /> Gabaritos de Quadrantes
+                      </h3>
+                      <p className="text-slate-400 text-xs mt-1">Padrões de ocupação geométrica nos 4 blocos do volante</p>
+                  </div>
+                   <div className="flex flex-col items-end gap-2">
+                       <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-100 flex-wrap gap-1 justify-end">
+                           {(['Ouro', 'Prata', 'Bronze', 'Raro', 'Raríssimo'] as const).map(tier => {
+                               const tierKey = tier.toLowerCase().replace('í', 'i') as keyof typeof quadFilterStats;
+                               const stats = quadFilterStats[tierKey];
+                               return (
+                                   <button
+                                       key={tier}
+                                       onClick={() => setQuadGabaritoFilter(tier.toLowerCase())}
+                                       className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition ${
+                                           quadGabaritoFilter === tier.toLowerCase() ? 'bg-amber-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200'
+                                       }`}
+                                   >
+                                       {tier} ({stats?.count || 0}) <span className="opacity-70">{stats?.pct || '0'}%</span>
+                                   </button>
+                               );
+                           })}
+                       </div>
+                       <button
+                           onClick={() => setQuadGabaritoFilter('atrasados')}
+                           className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition border ${
+                               quadGabaritoFilter === 'atrasados' 
+                                   ? 'bg-amber-500 text-white border-amber-600 shadow-md' 
+                                   : 'text-amber-500 border-amber-200 hover:bg-amber-50'
+                           }`}
+                       >
+                           Padrões Atrasados ({quadFilterStats.atrasados.count})
+                       </button>
+                   </div>
+              </div>
+
+              {/* Legenda explicativa Quadrantes */}
+              <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl mb-4">
+                  <div className="flex flex-col md:flex-row justify-between gap-4">
+                      <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                              <div className="w-2 h-2 bg-amber-500 rounded-full"></div>
+                              <span className="text-xs font-black text-amber-700 uppercase">Legenda e Classificação de Quadrantes</span>
+                          </div>
+                          <p className="text-[10px] text-slate-600 leading-relaxed mb-2">
+                              <strong>Q1</strong> a <strong>Q4</strong> = Quadrantes SupEsq, SupDir, InfEsq, InfDir. O número indica dezenas no bloco.
+                          </p>
+                          <p className="text-[10px] text-slate-500 leading-tight italic">
+                              <span className="text-yellow-600 font-black uppercase tracking-tighter mr-1">Ouro:</span> Frequência ≥ 10% | 
+                              <span className="text-slate-500 font-black uppercase tracking-tighter mx-1">Prata:</span> ≥ 5% | 
+                              <span className="text-orange-600 font-black uppercase tracking-tighter ml-1">Bronze:</span> ≥ 2%
+                          </p>
+                      </div>
+                      <div className="md:w-72 bg-white/50 p-2 rounded-lg border border-amber-100 flex flex-col justify-center">
+                          <p className="text-[10px] text-amber-700 font-black uppercase mb-1 flex items-center gap-1">
+                              <AlertCircle size={12} /> Alerta Pintado (Âmbar)
+                          </p>
+                          <p className="text-[9px] text-slate-500 leading-tight">
+                              Quando o <strong>Atraso Atual</strong> supera a <strong>Média (1 a cada X)</strong>, o card fica destacado em âmbar indicando pressão de retorno.
+                          </p>
+                      </div>
+                  </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                   {getFilteredRanking(enhancedQuadRankings, quadGabaritoFilter).map((r, i) => {
+                       const avgInterval = r.count > 0 ? Math.round(draws.length / r.count) : 0;
+                       const isLate = r.currentDelay > avgInterval;
+                       return (
+                           <div key={i} className={`p-4 rounded-2xl group transition hover:shadow-md border flex flex-col justify-between ${
+                               isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-amber-200'
+                           }`}>
+                               <div>
+                                   <div className="flex justify-between items-start mb-2">
+                                         <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${
+                                             r.classification === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
+                                             r.classification === 'Prata' ? 'bg-slate-300 text-slate-800' : 
+                                             r.classification === 'Bronze' ? 'bg-orange-400 text-white' : 
+                                             r.classification === 'Raro' ? 'bg-amber-400 text-white' :
+                                             'bg-slate-600 text-slate-200'
+                                         }`}>
+                                             {r.classification}
+                                         </span>
+                                         <span className="text-[9px] text-slate-400 font-bold uppercase">{r.count}x ocorrências</span>
+                                   </div>
+                                   
+                                   {/* Padrão formatado */}
+                                   <div className="text-[10px] font-bold text-slate-700 font-mono mb-3 p-2 bg-white rounded-lg border border-slate-200 leading-relaxed shadow-sm">
+                                       {formatQuadGabarito(r.name)}
+                                   </div>
+                               </div>
+                               
+                               {/* Estatísticas Estilo Zonas */}
+                               <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-100'}`}>
+                                   <div className="flex flex-col">
+                                       <div className="text-xl font-black text-amber-600 leading-none">{r.freq}</div>
+                                       <div className="flex gap-2 text-[8px] font-bold uppercase mt-1.5">
+                                            <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={isLate ? "text-amber-900" : "text-slate-700"}>{avgInterval}</span></span>
+                                            <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
+                                                {isLate && <AlertCircle size={10} />}
+                                                Atraso: <span className={isLate ? "text-amber-700 font-black italic" : "text-slate-600"}>{r.currentDelay}</span>
+                                            </span>
+                                       </div>
+                                   </div>
+                                   <div className="text-right flex flex-col items-end gap-1">
+                                       <div className={`text-[8px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-700`}>
+                                            4 Quadrantes
+                                       </div>
+                                       <div className={`text-[8px] font-black uppercase tracking-tighter ${isLate ? "text-amber-600" : "text-slate-400"}`}>
+                                            1x a cada {avgInterval} sorteios
+                                       </div>
+                                   </div>
+                               </div>
+                           </div>
+                       );
+                   })}
+              </div>
+          </div>
+
+          {/* SEÇÃO DE VIABILIDADE DOS FILTROS - Dados Reais */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                  <div>
+                      <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                          <Target size={24} className="text-emerald-600" />
+                          Análise de Viabilidade dos Filtros
+                      </h3>
+                      <p className="text-slate-500 text-xs mt-1">
+                          Dados reais calculados de {draws.length} sorteios • Atualiza automaticamente
+                      </p>
+                  </div>
+                  <div className="flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-xl border border-emerald-200">
+                      <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                      <span className="text-xs font-bold text-emerald-700">DADOS REAIS</span>
+                  </div>
+              </div>
+
+              {/* Grid de Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                  {/* Card Zonas */}
+                  <div className="bg-gradient-to-br from-indigo-50 to-white border-2 border-indigo-200 p-5 rounded-2xl hover:shadow-lg transition-all group">
+                      <div className="flex justify-between items-start mb-4">
+                          <div>
+                              <div className="text-xs font-black text-indigo-600 uppercase tracking-wider mb-1">Padrões de Zonas</div>
+                              <div className="flex items-baseline gap-2">
+                                  <span className="text-3xl font-black text-slate-800">{uniqueZoneCombinations}</span>
+                                  <span className="text-xs text-slate-400 font-bold">/ 63</span>
+                              </div>
+                          </div>
+                          <div className="px-2 py-1 bg-indigo-500 text-white text-[8px] font-black rounded uppercase">
+                              Excelente
+                          </div>
+                      </div>
+                      
+                      <div className="space-y-2 mb-4">
+                          <div className="flex justify-between text-[10px]">
+                              <span className="text-slate-500 font-bold">Saturação (Acontecidos/Possíveis)</span>
+                              <span className="text-indigo-600 font-black">
+                                  {(uniqueZoneCombinations / 63 * 100).toFixed(0)}%
+                              </span>
+                          </div>
+                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div 
+                                  className="h-full bg-gradient-to-r from-indigo-400 to-indigo-600 rounded-full transition-all duration-500"
+                                  style={{width: `${Math.min(100, uniqueZoneCombinations / 63 * 100)}%`}}
+                              ></div>
+                          </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-indigo-100">
+                          <div className="flex justify-between items-center">
+                              <span className="text-[9px] text-slate-500 font-bold uppercase">Cobertura Ouro+Prata+Bronze</span>
+                              <span className="text-sm font-black text-indigo-600">
+                                  {(parseFloat(zoneFilterStats.ouro.pct) + parseFloat(zoneFilterStats.prata.pct) + parseFloat(zoneFilterStats.bronze.pct)).toFixed(1)}%
+                              </span>
+                          </div>
+                      </div>
+                  </div>
+
+                  {/* Card Linhas */}
+                  <div className="bg-gradient-to-br from-emerald-50 to-white border-2 border-emerald-200 p-5 rounded-2xl hover:shadow-lg transition-all group">
+                      <div className="flex justify-between items-start mb-4">
+                          <div>
+                              <div className="text-xs font-black text-emerald-600 uppercase tracking-wider mb-1">Gabaritos de Linhas</div>
+                              <div className="flex items-baseline gap-2">
+                                  <span className="text-3xl font-black text-slate-800">{enhancedRowRankings.length}</span>
+                                  <span className="text-xs text-slate-400 font-bold">/ 462</span>
+                              </div>
+                          </div>
+                          <div className="px-2 py-1 bg-emerald-500 text-white text-[8px] font-black rounded uppercase">
+                              Bom
+                          </div>
+                      </div>
+                      
+                      <div className="space-y-2 mb-4">
+                          <div className="flex justify-between text-[10px]">
+                              <span className="text-slate-500 font-bold">Saturação (Acontecidos/Possíveis)</span>
+                              <span className="text-emerald-600 font-black">
+                                  {(enhancedRowRankings.length / 462 * 100).toFixed(0)}%
+                              </span>
+                          </div>
+                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div 
+                                  className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full transition-all duration-500"
+                                  style={{width: `${Math.min(100, enhancedRowRankings.length / 462 * 100)}%`}}
+                              ></div>
+                          </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-emerald-100">
+                          <div className="flex justify-between items-center">
+                              <span className="text-[9px] text-slate-500 font-bold uppercase">Cobertura Ouro+Prata+Bronze</span>
+                              <span className="text-sm font-black text-emerald-600">
+                                  {(parseFloat(rowFilterStats.ouro.pct) + parseFloat(rowFilterStats.prata.pct) + parseFloat(rowFilterStats.bronze.pct)).toFixed(1)}%
+                              </span>
+                          </div>
+                      </div>
+                  </div>
+
+                  {/* Card Colunas */}
+                  <div className="bg-gradient-to-br from-purple-50 to-white border-2 border-purple-200 p-5 rounded-2xl hover:shadow-lg transition-all group">
+                      <div className="flex justify-between items-start mb-4">
+                          <div>
+                              <div className="text-xs font-black text-purple-600 uppercase tracking-wider mb-1">Gabaritos de Colunas</div>
+                              <div className="flex items-baseline gap-2">
+                                  <span className="text-3xl font-black text-slate-800">{enhancedColRankings.length}</span>
+                                  <span className="text-xs text-slate-400 font-bold">/ 5.005</span>
+                              </div>
+                          </div>
+                          <div className="px-2 py-1 bg-purple-500 text-white text-[8px] font-black rounded uppercase">
+                              Moderado
+                          </div>
+                      </div>
+                      
+                      <div className="space-y-2 mb-4">
+                          <div className="flex justify-between text-[10px]">
+                              <span className="text-slate-500 font-bold">Saturação (Acontecidos/Possíveis)</span>
+                              <span className="text-purple-600 font-black">
+                                  {(enhancedColRankings.length / 5005 * 100).toFixed(0)}%
+                              </span>
+                          </div>
+                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div 
+                                  className="h-full bg-gradient-to-r from-purple-400 to-purple-600 rounded-full transition-all duration-500"
+                                  style={{width: `${Math.min(100, enhancedColRankings.length / 5005 * 100)}%`}}
+                              ></div>
+                          </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-purple-100">
+                          <div className="flex justify-between items-center">
+                              <span className="text-[9px] text-slate-500 font-bold uppercase">Cobertura Ouro+Prata+Bronze</span>
+                              <span className="text-sm font-black text-purple-600">
+                                  {(parseFloat(colFilterStats.ouro.pct) + parseFloat(colFilterStats.prata.pct) + parseFloat(colFilterStats.bronze.pct)).toFixed(1)}%
+                              </span>
+                          </div>
+                      </div>
+                  </div>
+
+                  {/* Card Quadrantes */}
+                  <div className="bg-gradient-to-br from-amber-50 to-white border-2 border-amber-200 p-5 rounded-2xl hover:shadow-lg transition-all group">
+                      <div className="flex justify-between items-start mb-4">
+                          <div>
+                              <div className="text-xs font-black text-amber-600 uppercase tracking-wider mb-1">Gabaritos de Quadrantes</div>
+                              <div className="flex items-baseline gap-2">
+                                  <span className="text-3xl font-black text-slate-800">{enhancedQuadRankings.length}</span>
+                                  <span className="text-xs text-slate-400 font-bold">/ 84</span>
+                              </div>
+                          </div>
+                          <div className="px-2 py-1 bg-amber-500 text-white text-[8px] font-black rounded uppercase">
+                              Excelente
+                          </div>
+                      </div>
+                      
+                      <div className="space-y-2 mb-4">
+                          <div className="flex justify-between text-[10px]">
+                              <span className="text-slate-500 font-bold">Saturação (Acontecidos/Possíveis)</span>
+                              <span className="text-amber-600 font-black">
+                                  {(enhancedQuadRankings.length / 84 * 100).toFixed(0)}%
+                              </span>
+                          </div>
+                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div 
+                                  className="h-full bg-gradient-to-r from-amber-400 to-amber-600 rounded-full transition-all duration-500"
+                                  style={{width: `${Math.min(100, enhancedQuadRankings.length / 84 * 100)}%`}}
+                              ></div>
+                          </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-amber-100">
+                          <div className="flex justify-between items-center">
+                              <span className="text-[9px] text-slate-500 font-bold uppercase">Cobertura Ouro+Prata+Bronze</span>
+                              <span className="text-sm font-black text-amber-600">
+                                  {(parseFloat(quadFilterStats.ouro.pct) + parseFloat(quadFilterStats.prata.pct) + parseFloat(quadFilterStats.bronze.pct)).toFixed(1)}%
+                              </span>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+
+              {/* Conclusão e Recomendações */}
+              <div className="bg-gradient-to-r from-slate-50 to-slate-100 p-5 rounded-xl border border-slate-200">
+                  <div className="flex items-start gap-4">
+                      <div className="p-2 bg-emerald-500 rounded-lg">
+                          <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                      </div>
+                      <div className="flex-1">
+                          <h4 className="text-sm font-black text-slate-800 mb-2">Recomendação para o Motor Neural</h4>
+                          <p className="text-xs text-slate-600 leading-relaxed mb-3">
+                              <strong className="text-emerald-600">Zonas, Linhas e Quadrantes</strong> são ideais como filtros primários. 
+                              Usar apenas padrões <strong>Ouro+Prata+Bronze</strong> cobre mais de <strong>90% dos sorteios históricos</strong>, 
+                              reduzindo complexidade sem perder efetividade.
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-full">
+                                  ✓ Filtros Primários: Zonas, Linhas, Quadrantes
+                              </span>
+                              <span className="px-3 py-1 bg-amber-100 text-amber-700 text-[10px] font-bold rounded-full">
+                                  ⚠ Validação Secundária: Colunas
+                              </span>
+                          </div>
+                      </div>
+                  </div>
+              </div>
           </div>
       </div>
     </div>
