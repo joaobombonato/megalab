@@ -81,8 +81,8 @@ export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
         }
     },
     odds: { 
-        name: 'Ímpares', emoji: '🔵', color: 'blue',
-        recommended: [2, 3, 4], extra: [1, 5],
+        name: 'Ímpares', emoji: '🟢', color: 'blue',
+        recommended: [1, 2, 3, 4], extra: [0, 5],
         getDistrib: (results) => {
             const d: Record<string, number> = {};
             for(let i=0;i<=6;i++) d[i]=0;
@@ -126,7 +126,7 @@ export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
     },
     frame: { 
         name: 'Moldura', emoji: '🖼️', color: 'indigo',
-        recommended: [1, 2, 3, 4], extra: [5],
+        recommended: [2, 3, 4], extra: [1, 5],
         getDistrib: (results) => {
             const d: Record<string, number> = {};
             for(let i=0;i<=6;i++) d[i]=0;

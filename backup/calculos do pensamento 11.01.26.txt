@@ -1,0 +1,380 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║      ANÁLISE DE IMPACTO - RECLASSIFICAÇÃO DE PADRÕES                 							         ║
+╠══════════════════════════════════════════════════════════════════════╣
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ PRIMOS                                                            						│
+├─────────────────────────────────────────────────────────────────────┤
+│ CENÁRIO ATUAL                                                      					│
+│   Recomendados: 1, 2, 3                                          					│
+│   Cobertura: 83.0% (2455 jogos)                                     					│
+│                                                                     						│
+│ CENÁRIO PROPOSTO (3 → Raro)                                         				│
+│   Recomendados: 1, 2                                               					│
+│   Cobertura: 49.7% (1470 jogos)                                     					│
+│                                                                     						│
+│ IMPACTO                                                             						│
+│   Valor removido: 3                                                 					│
+│   Jogos perdidos: 985 (33.3% do histórico)                          				│
+│   Redução de cobertura: -33.3%                                      					│
+│                                                                     						│
+│ RECOMENDAÇÃO:⚠️ CAUTELA - Perda significativa                      			│
+└─────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ FIBONACCI                                                         						│
+├─────────────────────────────────────────────────────────────────────┤
+│ CENÁRIO ATUAL                                                       					│
+│   Recomendados: 0, 1, 2                                            					│
+│   Cobertura: 96.5% (2855 jogos)                                     					│
+│                                                                     						│
+│ CENÁRIO PROPOSTO (2 → Raro)                                         				│
+│   Recomendados: 0, 1                                               					│
+│   Cobertura: 67.0% (1982 jogos)                                     					│
+│                                                                     						│
+│ IMPACTO                                                             						│
+│   Valor removido: 2                                                 					│
+│   Jogos perdidos: 873 (29.5% do histórico)                          				│
+│   Redução de cobertura: -29.5%                                      					│
+│                                                                     						│
+│ RECOMENDAÇÃO: ⚠️ CAUTELA - Perda significativa                      			│
+└─────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│ MOLDURA                                                           						│
+├─────────────────────────────────────────────────────────────────────┤
+│ CENÁRIO ATUAL                                                       					│
+│   Recomendados: 1, 2, 3, 4                                         					│
+│   Cobertura: 82.1% (2428 jogos)                                     					│
+│                                                                     						│
+│ CENÁRIO PROPOSTO (1 → Raro)                                         				│
+│   Recomendados: 2, 3, 4                                            					│
+│   Cobertura: 80.2% (2372 jogos)                                     					│
+│                                                                     						│
+│ IMPACTO                                                             						│
+│   Valor removido: 1                                                 					│
+│   Jogos perdidos: 56 (1.9% do histórico)                            				│
+│   Redução de cobertura: -1.9%                                       					│
+│                                                                     						│
+│ RECOMENDAÇÃO: ✅ VIÁVEL - Perda aceitável                            			│
+└─────────────────────────────────────────────────────────────────────┘
+
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                    IMPACTO COMBINADO NO FUNIL                        								         ║
+╠══════════════════════════════════════════════════════════════════════╣
+║ Cobertura combinada ATUAL: 65.76%                                  								         ║
+║ Cobertura combinada NOVA:  26.71%                                  								         ║
+║                                                                     										         ║
+║ Pool ATUAL (apenas estes 3 filtros): ~32.920.991                  								         ║
+║ Pool NOVO (com reclassificações):    ~13.369.953                  								         ║
+║                                                                     										         ║
+║ REDUÇÃO ADICIONAL: 19.551.038 combinações (-59.4%)                  							         ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════════╗
+║           ANÁLISE COMBINATÓRIA DO FUNIL DE APOSTAS                             						         ║
+╠══════════════════════════════════════════════════════════════════════╣
+║ Universo Total: 50.063.860                                                    						   		         ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ PARTE 1: IMPACTO DE CADA FILTRO INDIVIDUAL                                    				         │
+├────────────────────────────────────────────────────────────────────────────────┤
+│ Filtro            	│ Rec.      │ Cobert.       │ Combinações    │ Eliminadas         			         │
+├───────────────────┼─────────┼─────────┼────────────────┼─────────────────────┤
+│ Somatória         │ 132-233 │  80.1%  │     40.101.152 │      9.962.708 (19.9%) 			         │
+│ Ímpares           │ 2-4     │  79.1%  │     39.600.513 │     10.463.347 (20.9%)  			         │
+│ Primos            │ 1-3     │  83.0%  │     41.553.004 │      8.510.856 (17.0%)  			         │
+│ Fibonacci         │ 0-2     │  96.5%  │     48.311.625 │      1.752.235 (3.5%)  			         │
+│ Múltiplos de 3    │ 1-3     │  85.2%  │     42.654.409 │      7.409.451 (14.8%)  			         │
+│ Moldura           │ 1-4     │  92.1%  │     46.108.815 │      3.955.045 (7.9%)  			         │
+│ Repetidos         │ 0-1     │  91.0%  │     45.558.113 │      4.505.747 (9.0%)  			         │
+│ Finais Zero       │ 0-1     │  89.0%  │     44.556.835 │      5.507.025 (11.0%)  			         │
+│ Finais Iguais     │ 0-2     │  99.1%  │     49.613.285 │        450.575 (0.9%)  			         │
+│ Consecutivos      │ 0-1     │  92.9%  │     46.509.326 │      3.554.534 (7.1%)  			         │
+│ Fora (d10)        │ 1-3     │  82.3%  │     41.202.557 │      8.861.303 (17.7%)  			         │
+│ Finais Triplos    │ 0       │  89.6%  │     44.857.219 │      5.206.641 (10.4%)  			         │
+│ Linhas Vazias     │ 1-3     │  96.9%  │     48.511.880 │      1.551.980 (3.1%)  			         │
+│ Colunas Vazias    │ 4-6     │  95.4%  │     47.760.922 │      2.302.938 (4.6%)  			         │
+│ Quadrantes Vazios │ 0-1     │  93.2%  │     46.659.518 │      3.404.342 (6.8%)  			         │
+└───────────────────┴─────────┴─────────┴────────────────┴─────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ PARTE 2: FUNIL EM CASCATA (redução acumulada)                                 			         	          │
+├────────────────────────────────────────────────────────────────────────────────┤
+│  1. Somatória            │     40.101.152 restantes (−   9.962.708) 					          │
+│  2. Ímpares              │     31.720.011 restantes (−   8.381.141) 					          │
+│  3. Primos               │     26.327.609 restantes (−   5.392.402) 					          │
+│  4. Fibonacci            │     25.406.143 restantes (−     921.466) 					          │
+│  5. Múltiplos de 3       │     21.646.034 restantes (−   3.760.109) 				          │
+│  6. Moldura              │     19.935.997 restantes (−   1.710.037) 					          │
+│  7. Repetidos            │     18.141.757 restantes (−   1.794.240) 					          │
+│  8. Finais Zero          │     16.146.164 restantes (−   1.995.593) 					          │
+│  9. Finais Iguais        │     16.000.849 restantes (−     145.315) 					          │
+│ 10. Consecutivos         │     14.864.789 restantes (−   1.136.060) 				          │
+│ 11. Fora (d10)           │     12.233.721 restantes (−   2.631.068) 					          │
+│ 12. Finais Triplos       │     10.961.414 restantes (−   1.272.307) 					          │
+│ 13. Linhas Vazias        │     10.621.610 restantes (−     339.804) 					          │
+│ 14. Colunas Vazias       │     10.133.016 restantes (−     488.594) 				          │
+│ 15. Quadrantes Vazios    │      9.443.971 restantes (−     689.045) 				          │
+├────────────────────────────────────────────────────────────────────────────────┤
+│ POOL FINAL:      9.443.971 combinações (18.863849% do total)                 			          │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+
+╔═══════════════════════════════════════════════════════════════════════╗
+║ PARTE 3: SIMULAÇÃO DE RECLASSIFICAÇÕES (valor → Raro)                         						            ║
+╚═══════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ PRIMOS - Mover 3 para Raro                                                   					          │
+├────────────────────────────────────────────────────────────────────────────────┤
+│ SEM CASCATA (impacto isolado deste filtro):                                                                                                  │
+│   Cobertura atual:  83.0% → 41.553.004 combinações                                                             	          │
+│   Cobertura nova:   66.2% → 33.142.275 combinações                      				          │
+│   Economia:         8.410.729 combinações eliminadas (−20.2%)          				          │
+│                                                                              │
+│ COM CASCATA (impacto no funil final):                                        │
+│   Pool final atual: 9.443.971                                                │
+│   Pool final novo:  7.532.419                                                │
+│   Economia no funil: 1.911.552 combinações (−20.2%)                          │
+│                                                                              │
+│ ✅ RECOMENDADO - Redução significativa no funil                               │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ FIBONACCI - Mover 2 para Raro                                                │
+├────────────────────────────────────────────────────────────────────────────────┤
+│ SEM CASCATA (impacto isolado deste filtro):                                  │
+│   Cobertura atual:  96.5% → 48.311.625 combinações                           │
+│   Cobertura nova:   78.9% → 39.500.386 combinações                           │
+│   Economia:         8.811.239 combinações eliminadas (−18.2%)                │
+│                                                                              │
+│ COM CASCATA (impacto no funil final):                                        │
+│   Pool final atual: 9.443.971                                                │
+│   Pool final novo:  7.721.547                                                │
+│   Economia no funil: 1.722.424 combinações (−18.2%)                          │
+│                                                                              │
+│ ✅ RECOMENDADO - Redução significativa no funil                               │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ MOLDURA - Mover 1 para Raro                                                  │
+├────────────────────────────────────────────────────────────────────────────────┤
+│ SEM CASCATA (impacto isolado deste filtro):                                  │
+│   Cobertura atual:  92.1% → 46.108.815 combinações                           │
+│   Cobertura nova:   80.3% → 40.201.280 combinações                           │
+│   Economia:         5.907.535 combinações eliminadas (−12.8%)                │
+│                                                                              │
+│ COM CASCATA (impacto no funil final):                                        │
+│   Pool final atual: 9.443.971                                                │
+│   Pool final novo:  8.233.994                                                │
+│   Economia no funil: 1.209.977 combinações (−12.8%)                          │
+│                                                                              │
+│ ⚠️ VIÁVEL - Redução moderada, analise o trade-off                            │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ PARTE 4: RESUMO COMPARATIVO                                                   ║
+╠════════════════════════════════════════════════════════════════════════════════╣
+║ Reclassificação      │ Economia Isolada     │ Economia no Funil    │ Vale?   ║
+╠──────────────────────┼──────────────────────┼──────────────────────┼─────────╣
+║ Primos (3→raro)     │    8.410.728 (16.8%) │    1.911.552 (20.2%) │ ✅ SIM   ║
+║ Fibonacci (2→raro)  │    8.811.239 (17.6%) │    1.722.424 (18.2%) │ ✅ SIM   ║
+║ Moldura (1→raro)    │    5.907.535 (11.8%) │    1.209.977 (12.8%) │ ⚠️ TALVEZ║
+╚══════════════════════╧══════════════════════╧══════════════════════╧═════════╝
+
+╔══════════════════════════════════════════════════════════════════════════════════════╗    
+║               ANÁLISE COMPLETA DO FUNIL - IMPACTO DE CADA FILTRO                     ║    
+╠══════════════════════════════════════════════════════════════════════════════════════╣    
+║ Universo Total: 50.063.860                                                         ║      
+║ Pool Final (com todos): 9.443.971                                                  ║      
+║ Redução Total: 81.14%                                                             ║       
+╚══════════════════════════════════════════════════════════════════════════════════════╝    
+
+┌──────────────────────────────────────────────────────────────────────────────────────┐    
+│ ANÁLISE: QUANTO CADA FILTRO REDUZ?                                                  │     
+├────────────────────────┬──────────┬───────────────┬────────────────┬────────────────┤     
+│ Filtro                 │ Cobert.  │ Pool SEM ele  │ Contribuição   │ HIT vs MISS    │     
+├────────────────────────┼──────────┼───────────────┼────────────────┼────────────────┤     
+│ Ímpares                │  79.1%   │    11.939.280 │    2.495.309   │ ✅79% / ❌21%    │
+│ Somatória              │  80.1%   │    11.790.226 │    2.346.255   │ ✅80% / ❌20%    │   
+│ Fora (d10)             │  82.3%   │    11.475.057 │    2.031.086   │ ✅82% / ❌18%    │   
+│ Primos                 │  83.0%   │    11.378.278 │    1.934.307   │ ✅83% / ❌17%    │   
+│ Múltiplos de 3         │  85.2%   │    11.084.474 │    1.640.503   │ ✅85% / ❌15%    │   
+│ Finais Zero            │  89.0%   │    10.611.203 │    1.167.232   │ ✅89% / ❌11%    │   
+│ Finais Triplos         │  89.6%   │    10.540.146 │    1.096.175   │ ✅90% / ❌10%    │   
+│ Repetidos              │  91.0%   │    10.377.990 │      934.019   │ ✅91% / ❌9%     │   
+│ Moldura                │  92.1%   │    10.254.040 │      810.069   │ ✅92% / ❌8%     │   
+│ Consecutivos           │  92.9%   │    10.165.739 │      721.768   │ ✅93% / ❌7%     │   
+│ Quadrantes Vazios      │  93.2%   │    10.133.016 │      689.045   │ ✅93% / ❌7%     │   
+│ Colunas Vazias         │  95.4%   │     9.899.341 │      455.370   │ ✅95% / ❌5%     │   
+│ Fibonacci              │  96.5%   │     9.786.499 │      342.528   │ ✅97% / ❌4%     │   
+│ Linhas Vazias          │  96.9%   │     9.746.100 │      302.129   │ ✅97% / ❌3%     │   
+│ Finais Iguais          │  99.1%   │     9.529.738 │       85.767   │ ✅99% / ❌1%     │   
+└────────────────────────┴──────────┴───────────────┴────────────────┴────────────────┘     
+
+┌──────────────────────────────────────────────────────────────────────────────────────┐    
+│ RANKING: FILTROS QUE MAIS REDUZEM O FUNIL (ordenado)                                │     
+├────────────────────────────────────────────────────────────────────────────────────────┤  
+│ 1º Ímpares              - Reduz 2.495.309 combinações (20.9%)                       │     
+│ 2º Somatória            - Reduz 2.346.255 combinações (19.9%)                       │     
+│ 3º Fora (d10)           - Reduz 2.031.086 combinações (17.7%)                       │     
+│ 4º Primos               - Reduz 1.934.307 combinações (17.0%)                       │     
+│ 5º Múltiplos de 3       - Reduz 1.640.503 combinações (14.8%)                       │     
+└────────────────────────────────────────────────────────────────────────────────────────┘  
+
+┌──────────────────────────────────────────────────────────────────────────────────────┐    
+│ FILTROS COM MENOR IMPACTO (candidatos a reavaliação)                                │     
+├────────────────────────────────────────────────────────────────────────────────────────┤  
+│ 11º Quadrantes Vazios    - Reduz 689.045 combinações (6.8%)                         │     
+│ 12º Colunas Vazias       - Reduz 455.370 combinações (4.6%)                         │     
+│ 13º Fibonacci            - Reduz 342.528 combinações (3.5%)                         │     
+│ 14º Linhas Vazias        - Reduz 302.129 combinações (3.1%)                         │     
+│ 15º Finais Iguais        - Reduz 85.767 combinações (0.9%)                          │     
+└────────────────────────────────────────────────────────────────────────────────────────┘  
+
+┌──────────────────────────────────────────────────────────────────────────────────────┐    
+│ ANÁLISE DE CUSTO-BENEFÍCIO (Hit Rate vs Redução)                                    │     
+├──────────────────────────────────────────────────────────────────────────────────────┤    
+│ Filtros com MELHOR custo-benefício (baixa perda, alta redução):                     │     
+│   → Fibonacci: perde 4% do histórico, reduz 3.5% do funil                           │     
+│   → Consecutivos: perde 7% do histórico, reduz 7.1% do funil                        │     
+│   → Colunas Vazias: perde 5% do histórico, reduz 4.6% do funil                      │     
+│                                                                                      │    
+│ Filtros com PIOR custo-benefício (alta perda, baixa redução):                       │     
+│   → Finais Zero: perde 11% do histórico, reduz 11.0% do funil                       │     
+│   → Linhas Vazias: perde 3% do histórico, reduz 3.1% do funil                       │     
+│   → Finais Iguais: perde 1% do histórico, reduz 0.9% do funil                       │     
+└──────────────────────────────────────────────────────────────────────────────────────┘    
+
+╔════════════════════════════════════════════════════════════════════════════════════════╗
+║          ANÁLISE DE ALERTAS DE ATRASO EM VALORES RAROS                                ║ 
+╠════════════════════════════════════════════════════════════════════════════════════════╣
+║ Pergunta: Dos jogos onde o valor "raro" saiu, quantos estavam com alerta de atraso?   ║ 
+║ Se MUITOS estavam atrasados → IA já cobre via alertas → COMPENSA reclassificar        ║ 
+║ Se POUCOS estavam atrasados → IA NÃO cobre → NÃO compensa reclassificar               ║ 
+╚════════════════════════════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ PRIMOS = 3                                                                            │ 
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total de jogos com Primos = 3: 497                                                    │ 
+│                                                                                       │ 
+│ ✅ COM alerta de atraso:   198 jogos (39.8%)                                           │
+│ ❌ SEM alerta de atraso:   299 jogos (60.2%)                                           │
+│                                                                                       │ 
+│ RECOMENDAÇÃO: ⚠️ MARGINAL - cerca de 1/3 estava atrasada                              │ 
+└────────────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ FIBONACCI = 2                                                                         │ 
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total de jogos com Fibonacci = 2: 520                                                 │ 
+│                                                                                       │ 
+│ ✅ COM alerta de atraso:   188 jogos (36.2%)                                           │
+│ ❌ SEM alerta de atraso:   332 jogos (63.8%)                                           │
+│                                                                                       │ 
+│ RECOMENDAÇÃO: ⚠️ MARGINAL - cerca de 1/3 estava atrasada                              │ 
+└────────────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ MOLDURA = 1                                                                           │ 
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total de jogos com Moldura = 1: 350                                                   │ 
+│                                                                                       │ 
+│ ✅ COM alerta de atraso:   119 jogos (34.0%)                                           │
+│ ❌ SEM alerta de atraso:   231 jogos (66.0%)                                           │
+│                                                                                       │ 
+│ RECOMENDAÇÃO: ❌ NÃO compensa - poucos estavam atrasados (IA não cobre)                │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+
+╔════════════════════════════════════════════════════════════════════════════════════════╗
+║                              RESUMO FINAL                                             ║ 
+╠════════════════════════════════════════════════════════════════════════════════════════╣
+║ ⚠️ Primos (3): 39.8% estavam atrasados → TALVEZ                                       ║
+║ ⚠️ Fibonacci (2): 36.2% estavam atrasados → TALVEZ                                    ║ 
+║ ❌ Moldura (1): 34.0% estavam atrasados → NÃO                                          ║
+╚════════════════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════════════════════════════════════════════════════════╗
+║          ANÁLISE DE ALERTAS DE ATRASO EM VALORES RAROS                                ║ 
+╠════════════════════════════════════════════════════════════════════════════════════════╣
+║ Pergunta: Dos jogos onde o valor "raro" saiu, quantos estavam com alerta de atraso?   ║ 
+║ Se MUITOS estavam atrasados → IA já cobre via alertas → COMPENSA reclassificar        ║ 
+║ Se POUCOS estavam atrasados → IA NÃO cobre → NÃO compensa reclassificar               ║ 
+╚════════════════════════════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ PRIMOS = 3                                                                            │ 
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total de jogos com Primos = 3: 497                                                    │ 
+│                                                                                       │ 
+│ ✅ COM alerta de atraso:   198 jogos (39.8%)                                           │
+│ ❌ SEM alerta de atraso:   299 jogos (60.2%)                                           │
+│                                                                                       │ 
+│ RECOMENDAÇÃO: ⚠️ MARGINAL - cerca de 1/3 estava atrasada                              │ 
+└────────────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ FIBONACCI = 2                                                                         │ 
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total de jogos com Fibonacci = 2: 520                                                 │ 
+│                                                                                       │ 
+│ ✅ COM alerta de atraso:   188 jogos (36.2%)                                           │
+│ ❌ SEM alerta de atraso:   332 jogos (63.8%)                                           │
+│                                                                                       │ 
+│ RECOMENDAÇÃO: ⚠️ MARGINAL - cerca de 1/3 estava atrasada                              │ 
+└────────────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ MOLDURA = 1                                                                           │ 
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total de jogos com Moldura = 1: 350                                                   │ 
+│                                                                                       │ 
+│ ✅ COM alerta de atraso:   119 jogos (34.0%)                                           │
+│ ❌ SEM alerta de atraso:   231 jogos (66.0%)                                           │
+│                                                                                       │ 
+│ RECOMENDAÇÃO: ❌ NÃO compensa - poucos estavam atrasados (IA não cobre)                │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+
+╔════════════════════════════════════════════════════════════════════════════════════════╗                              RESUMO FINAL                                             ║ 
+╠════════════════════════════════════════════════════════════════════════════════════════╣
+║ ⚠️ Primos (3): 39.8% estavam atrasados → TALVEZ                                       ║
+║ ⚠️ Fibonacci (2): 36.2% estavam atrasados → TALVEZ                                    ║ 
+║ ❌ Moldura (1): 34.0% estavam atrasados → NÃO                                          ║
+╚════════════════════════════════════════════════════════════════════════════════════════
+
+📊 COBERTURA HISTÓRICA DOS FILTROS
+
+═══════════════════════════════════════════════════════════
+
+✅ 2958 sorteios carregados
+
+┌─────────────────────────────────────────────────────┐
+│                    RESULTADO                        │
+├─────────────────────────────────────────────────────┤
+│ Total de sorteios:                2958            │
+│ Passaram em TODOS filtros:         110            │
+│ COBERTURA:                       3.72%            │
+└─────────────────────────────────────────────────────┘
+
+📌 FILTROS QUE MAIS FALHAM:
+   - LinhasVazias: 2097 falhas (70.9%)
+   - Dentro/Fora: 1531 falhas (51.8%)
+   - Primos: 999 falhas (33.8%)
+   - Fibonacci: 625 falhas (21.1%)
+   - Ímpares: 618 falhas (20.9%)
+   - Somatória: 590 falhas (19.9%)
+   - Moldura: 585 falhas (19.8%)
+   - Mult3: 437 falhas (14.8%)
+   - Zeros: 326 falhas (11.0%)
+   - Consecutivos: 210 falhas (7.1%)
+   - QuadrantesVazios: 200 falhas (6.8%)
+   - ColunasVazias: 137 falhas (4.6%)
+
+💡 CONCLUSÃO:
+   Se você jogasse apenas as ~1.73M combinações "aprovadas",
+   você cobriria 3.72% dos sorteios históricos.
+   Os outros 96.28% teriam sido PERDIDOS pelos filtros.

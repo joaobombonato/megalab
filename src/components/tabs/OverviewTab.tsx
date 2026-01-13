@@ -8,6 +8,7 @@ import { ClusterEngine } from '../../core/clusters';
 import { Trophy, TrendingUp, AlertTriangle, Calendar, CheckCircle2 } from 'lucide-react';
 import { GlobalFunnelStats } from '../GlobalFunnelStats';
 import { getMedal } from '../../utils/medals';
+import { LabAnalysis } from '../LabAnalysis';
 
 interface OverviewTabProps {
   draws: Draw[];
@@ -436,7 +437,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
 
       {/* Probability Funnel */}
       <div>
-         <GlobalFunnelStats />
+         <GlobalFunnelStats draws={draws} />
+      </div>
+
+      {/* Lab Analysis - Trade-off de todos os valores raros */}
+      <div>
+         <LabAnalysis draws={draws} />
       </div>
 
     </div>

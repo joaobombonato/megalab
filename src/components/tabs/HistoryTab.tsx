@@ -6,6 +6,7 @@ import { StatsEngine } from '../../core/stats';
 import { CyclesEngine } from '../../core/cycles';
 import { AlertsEngine } from '../../core/alerts';
 import { ClusterEngine } from '../../core/clusters';
+import { FilterSimulator } from '../FilterSimulator';
 
 interface HistoryTabProps {
   draws: Draw[];
@@ -118,6 +119,15 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
               if (r.dezenas[i] - r.dezenas[i-1] === 1) consec++;
           }
 
+          // Calcular insideOutside (fora dos ultimos 10)
+          let insideOutsideVal = 0;
+          if (actualIdx >= 10) {
+              const last10 = draws.slice(actualIdx - 10, actualIdx);
+              const numbersInLast10 = new Set<number>();
+              last10.forEach(d => d.dezenas.forEach(n => numbersInLast10.add(n)));
+              insideOutsideVal = r.dezenas.filter(n => !numbersInLast10.has(n)).length;
+          }
+
           check('sum', sum);
           check('odds', odds);
           check('primes', primes);
@@ -128,6 +138,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
           check('zeros', zeros);
           check('sameEnding', sameEnd);
           check('consecutive', consec);
+          check('insideOutside', insideOutsideVal);
 
           // 2. MESSAGES (Complex Alerts: Atomic, Clusters)
           const messages: string[] = [];
@@ -224,14 +235,17 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
 
   return (
     <div className="space-y-6 animate-fadeIn pb-10">
+      {/* Simulador de Filtros */}
+      <FilterSimulator draws={draws} />
+
       {/* Search & Filters */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4">
         <div className="flex items-center gap-2 text-slate-400 font-bold text-xs uppercase">
-           <Filter size={14} /> Histórico & Verificação Retroativa
+           <Filter size={14} /> Historico & Verificacao Retroativa
         </div>
         <div className="flex items-center gap-4">
             {limit > 100 || limit === 0 ? (
-                <span className="text-[10px] text-amber-500 font-bold bg-amber-50 px-2 py-1 rounded">Verificação Retroativa Pausada (+100 itens)</span>
+                <span className="text-[10px] text-amber-500 font-bold bg-amber-50 px-2 py-1 rounded">Verificacao Retroativa Pausada (+100 itens)</span>
             ) : (
                 <div className="flex gap-3 text-[10px] font-bold uppercase tracking-wider">
                      <span className="flex items-center gap-1.5 text-amber-600"><span className="w-2 h-2 border border-amber-500 rounded-sm"></span> Raro</span>
@@ -243,10 +257,10 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
                 onChange={(e) => setLimit(Number(e.target.value))}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500"
             >
-                <option value={10}>Últimos 10</option>
-                <option value={25}>Últimos 25</option>
-                <option value={50}>Últimos 50</option>
-                <option value={100}>Últimos 100</option>
+                <option value={10}>Ultimos 10</option>
+                <option value={25}>Ultimos 25</option>
+                <option value={50}>Ultimos 50</option>
+                <option value={100}>Ultimos 100</option>
                 <option value={0}>Todos os Concursos (Sem Alertas)</option>
             </select>
         </div>
@@ -462,14 +476,16 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
                                {consec} {getIcon('consecutive')}
                           </div>
                       </div>
-                      {/* DENTRO/FORA  - Mantenho cores fixas ou aplico lógica? Como não temos alerta padrão para D/F, mantenho visual clean. */}
+                      {/* DENTRO/FORA */}
                       <div className="bg-emerald-100 p-2 rounded-lg border border-emerald-200 text-center shadow-sm">
                           <div className="text-[9px] font-bold text-emerald-600 uppercase">Dentro (D10)</div>
                           <div className="text-sm font-black text-emerald-800">{inside}</div>
                       </div>
-                      <div className="bg-red-100 p-2 rounded-lg border border-red-200 text-center shadow-sm">
-                          <div className="text-[9px] font-bold text-red-600 uppercase">Fora (D10)</div>
-                          <div className="text-sm font-black text-red-800">{outside}</div>
+                      <div className={`p-2 rounded-lg border text-center ${getCardClass('insideOutside')}`}>
+                          <div className="text-[9px] font-bold opacity-70 uppercase">Fora (D10)</div>
+                          <div className="text-sm font-black flex items-center justify-center gap-1">
+                               {outside} {getIcon('insideOutside')}
+                          </div>
                       </div>
                    </div>
                 </div>
