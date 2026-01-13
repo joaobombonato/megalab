@@ -477,9 +477,9 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
                           </div>
                       </div>
                       {/* DENTRO/FORA */}
-                      <div className="bg-emerald-100 p-2 rounded-lg border border-emerald-200 text-center shadow-sm">
-                          <div className="text-[9px] font-bold text-emerald-600 uppercase">Dentro (D10)</div>
-                          <div className="text-sm font-black text-emerald-800">{inside}</div>
+                      <div className="bg-slate-100 p-2 rounded-lg border border-slate-200 text-center">
+                          <div className="text-[9px] font-bold text-slate-500 uppercase">Dentro (D10)</div>
+                          <div className="text-sm font-black text-slate-700">{inside}</div>
                       </div>
                       <div className={`p-2 rounded-lg border text-center ${getCardClass('insideOutside')}`}>
                           <div className="text-[9px] font-bold opacity-70 uppercase">Fora (D10)</div>

@@ -290,8 +290,26 @@ export const GlobalFunnelStats: React.FC<GlobalFunnelStatsProps> = ({ draws }) =
         </div>
       </div>
 
-      {/* Calculadora Monte Carlo */}
-      <MonteCarloCalculator />
+      {/* Card Monte Carlo */}
+      <div className="mt-3 p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl border border-purple-200">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-purple-700 font-bold text-sm">🎲 Calculo Real (Monte Carlo)</p>
+            <p className="text-slate-600 text-xs">Simulação com 1 Milhão de jogos aleatórios:</p>
+          </div>
+          <div className="text-right">
+            <p className="text-2xl font-black text-purple-700">~1.715.038</p>
+            <p className="text-xs text-purple-600">combinações úteis (~3.4%)</p>
+          </div>
+        </div>
+        <div className="mt-2 pt-2 border-t border-purple-200 text-xs text-slate-500">
+          <span className="font-mono">{fmt(TOTAL_COMBINATIONS)}</span> → <span className="font-mono font-bold text-purple-700">~1.7M</span> 
+          <span className="ml-2">(elimina <strong className="text-purple-600">~96.5%</strong> dos jogos)</span>
+        </div>
+        <p className="mt-2 text-[10px] text-slate-400">
+          ⚠️ O pool real é menor que a cascata devido à sobreposição entre filtros.
+        </p>
+      </div>
     </div>
   );
 };
