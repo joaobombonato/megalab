@@ -168,6 +168,37 @@ O critério **Vizinho** verifica se o valor **+1 ou -1** apareceu nos **últimos
    - ColVazias 7
 3. **Indicador de Vizinho**: Mostrar se valor vizinho apareceu recentemente
 
+---
+
+## 📊 POLÍTICA DE TIERS PARA RANKINGS
+
+> **Implementado em Jan/2026** - Classificação por posição no ranking de frequência
+
+### Definição dos Tiers (por cobertura acumulada):
+
+| Tier          | Cobertura | Descrição                       |
+| ------------- | --------- | ------------------------------- |
+| **Ouro**      | ~40%      | Top padrões mais frequentes     |
+| **Prata**     | ~70%      | Padrões de frequência média     |
+| **Bronze**    | ~90%      | Padrões menos frequentes        |
+| **Raro**      | ~98%      | Padrões raros                   |
+| **Raríssimo** | 100%      | Padrões muito raros (ignorados) |
+
+### Uso na Geração de Jogos:
+
+| Ranking        | O+P+B | Alertas       | Observações                                |
+| -------------- | ----- | ------------- | ------------------------------------------ |
+| **Zonas**      | ~90%  | ✅ Ouro       | Filtro primário, alertar apenas Ouro       |
+| **Linhas**     | ~90%  | ❌            | Usar como filtro, sem alertas (ratio alto) |
+| **Colunas**    | ~90%  | ❌            | Saturação baixa, ignorar na geração        |
+| **Quadrantes** | ~90%  | ✅ Ouro+Prata | Filtro primário com alertas                |
+
+### Regras de Aceitação:
+
+- **Ouro/Prata/Bronze**: Sempre aceitar
+- **Raro**: Aceitar apenas se alerta de atraso ativo
+- **Raríssimo**: Nunca aceitar (ignorar completamente)
+
 ### Fallback:
 
 Se não conseguir validar ETAPA 5 → voltar para ETAPAS 3 e 4.

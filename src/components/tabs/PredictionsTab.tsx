@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { Draw } from "../../types";
 import { StatsEngine } from "../../core/stats";
+import { ZonesEngine } from "../../core/zones";
+import { DistributionEngine } from "../../core/distribution";
 import {
   Zap,
   AlertCircle,
@@ -12,6 +14,7 @@ import {
   ShieldCheck,
   Repeat,
   Hash,
+  Map,
 } from "lucide-react";
 import { PATTERN_CONFIGS } from "../../core/alerts";
 
@@ -31,6 +34,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({
   const [typeFilter, setTypeFilter] = React.useState<string>("all");
   const [templateTypeFilter, setTemplateTypeFilter] =
     React.useState<string>("all");
+  const [rankingFilter, setRankingFilter] = React.useState<string>("all");
 
   const colors: Record<string, string> = {
     amber: 'bg-amber-100 text-amber-700 border-amber-500/30',
@@ -162,9 +166,94 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({
 
     return all.sort((a, b) => b.pressure - a.pressure);
   }, [specificRepeats, pairs, trios, quadras, seq2, seq3]);
+
+  // Helpers para formatar padrões igual aba Distribuição
+  const formatZonePattern = (pattern: string) => {
+    // "01-09, 10-19, 20-29" -> "Z1, Z2, Z3"
+    return pattern.split(', ').map(z => {
+      if (z === '01-09') return 'Z1';
+      if (z === '10-19') return 'Z2';
+      if (z === '20-29') return 'Z3';
+      if (z === '30-39') return 'Z4';
+      if (z === '40-49') return 'Z5';
+      if (z === '50-59') return 'Z6';
+      if (z === '60') return 'Z60';
+      return z;
+    }).join(', ');
+  };
+
+  const formatQuadPattern = (pattern: string) => {
+    // "2-1-2-1" -> "Q1-2, Q2-1, Q3-2, Q4-1"
+    return pattern.split('-').map((count, idx) => `Q${idx + 1}-${count}`).join(', ');
+  };
+
+  // Alertas de Rankings (Zonas Ouro + Quadrantes Ouro/Prata) - NOVA LÓGICA
+  const rankingAlerts = useMemo(() => {
+    const alerts: any[] = [];
+    
+    // 1. Zonas - alertar apenas Ouro
+    const zonePatterns = ZonesEngine.analyzeZonePatterns(draws);
+    if (zonePatterns && zonePatterns.length > 0) {
+      const sorted = [...zonePatterns].sort((a, b) => b.count - a.count);
+      let cumPct = 0;
+      sorted.forEach((p, idx) => {
+        const pct = (p.count / draws.length) * 100;
+        cumPct += pct;
+        const tier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : 'Bronze';
+        const everyX = Math.round(draws.length / p.count);
+        const pressure = p.currentDelay / everyX;
+        
+        // Alertar apenas Ouro quando atrasado
+        if (tier === 'Ouro' && p.currentDelay > everyX) {
+          alerts.push({
+            type: 'Zonas',
+            pattern: formatZonePattern(p.pattern),
+            count: p.count,
+            tier,
+            rank: idx + 1,
+            everyX,
+            currentDelay: p.currentDelay,
+            pressure,
+            color: 'emerald'
+          });
+        }
+      });
+    }
+    
+    // 2. Quadrantes - alertar Ouro e Prata
+    const quadRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getQuadrantGabarito);
+    if (quadRanking && quadRanking.length > 0) {
+      let cumPct = 0;
+      quadRanking.forEach((r, idx) => {
+        const pct = parseFloat(r.freq);
+        cumPct += pct;
+        const tier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : 'Bronze';
+        const everyX = draws.length / r.count;
+        const pressure = r.currentDelay / everyX;
+        
+        // Alertar Ouro e Prata quando atrasados
+        if ((tier === 'Ouro' || tier === 'Prata') && r.currentDelay > everyX) {
+          alerts.push({
+            type: 'Quadrantes',
+            pattern: formatQuadPattern(r.name),
+            count: r.count,
+            tier,
+            rank: idx + 1,
+            everyX: everyX.toFixed(1),
+            currentDelay: r.currentDelay,
+            pressure,
+            color: 'amber'
+          });
+        }
+      });
+    }
+    
+    return alerts.sort((a, b) => b.pressure - a.pressure);
+  }, [draws]);
+
   const totalAlertsCount = useMemo(() => {
-    return consolidatedPatternsAlerts.length + allClusterAlerts.length + templateRankingAlerts.length;
-  }, [consolidatedPatternsAlerts.length, allClusterAlerts.length, templateRankingAlerts.length]);
+    return consolidatedPatternsAlerts.length + allClusterAlerts.length + templateRankingAlerts.length + rankingAlerts.length;
+  }, [consolidatedPatternsAlerts.length, allClusterAlerts.length, templateRankingAlerts.length, rankingAlerts.length]);
 
   const filteredAlerts =
     typeFilter === "all"
@@ -494,6 +583,89 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({
               })}
             </div>
           </div>
+
+          {/* Alertas de Rankings (Zonas + Quadrantes) - NOVA SEÇÃO */}
+          {rankingAlerts.length > 0 && (
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex flex-col gap-4">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                      <Map size={14} className="text-indigo-500" /> Alertas de Rankings (Zonas + Quadrantes)
+                    </h3>
+                    <p className="text-[9px] text-slate-400 mt-1 font-bold">Padrões de distribuição atrasados (Zonas: Ouro | Quadrantes: Ouro+Prata)</p>
+                  </div>
+                  <div className="text-indigo-600 font-black text-[10px] bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-100 uppercase tracking-widest">
+                    {rankingAlerts.length} ATIVOS
+                  </div>
+                </div>
+                
+                {/* Filtros */}
+                <div className="flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm gap-1 flex-wrap">
+                  <button 
+                    onClick={() => setRankingFilter("all")} 
+                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${rankingFilter === "all" ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20" : "text-slate-500 hover:bg-slate-100"}`}
+                  >
+                    Todos ({rankingAlerts.length})
+                  </button>
+                  <button 
+                    onClick={() => setRankingFilter("Zonas")} 
+                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${rankingFilter === "Zonas" ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20" : "text-slate-500 hover:bg-slate-100"}`}
+                  >
+                    Zonas ({rankingAlerts.filter(a => a.type === 'Zonas').length})
+                  </button>
+                  <button 
+                    onClick={() => setRankingFilter("Quadrantes")} 
+                    className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${rankingFilter === "Quadrantes" ? "bg-amber-500 text-white shadow-md shadow-amber-500/20" : "text-slate-500 hover:bg-slate-100"}`}
+                  >
+                    Quadrantes ({rankingAlerts.filter(a => a.type === 'Quadrantes').length})
+                  </button>
+                </div>
+              </div>
+              
+              <div className="bg-slate-50/50 px-4 py-2 border-b border-slate-100 grid grid-cols-12 gap-2 text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                <div className="col-span-1">#</div>
+                <div className="col-span-2">Tipo</div>
+                <div className="col-span-3">Padrão</div>
+                <div className="col-span-1">Tier</div>
+                <div className="col-span-2 text-center">Pressão</div>
+                <div className="col-span-3 text-center">Atraso / Média</div>
+              </div>
+
+              <div className="max-h-[250px] overflow-y-auto custom-scrollbar divide-y divide-slate-100">
+                {rankingAlerts
+                  .filter(item => rankingFilter === "all" || item.type === rankingFilter)
+                  .map((item, i) => (
+                  <div key={`${item.type}-${item.pattern}`} className="px-4 py-3 grid grid-cols-12 gap-2 items-center hover:bg-slate-50 transition-colors">
+                    <div className="col-span-1 text-[10px] text-slate-300 font-black italic">{i + 1}</div>
+                    <div className="col-span-2">
+                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black border ${item.type === 'Zonas' ? 'bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-amber-100 text-amber-700 border-amber-200'} shadow-sm`}>
+                        {item.type === 'Zonas' ? <Layers size={10} /> : <Target size={10} />} {item.type}
+                      </span>
+                    </div>
+                    <div className="col-span-3">
+                      <div className="text-[11px] font-black text-slate-800 tracking-tight">{item.pattern}</div>
+                      <div className="text-[8px] text-slate-400 font-black uppercase">{item.count} ocorrências</div>
+                    </div>
+                    <div className="col-span-1">
+                      <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded border ${item.tier === 'Ouro' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' : 'bg-slate-200 text-slate-700 border-slate-300'}`}>
+                        {item.tier}
+                      </span>
+                    </div>
+                    <div className="col-span-2 text-center">
+                      <span className={`px-2 py-1 rounded-lg text-xs font-black shadow-sm ${item.pressure >= 2.5 ? "bg-red-500 text-white" : item.pressure >= 1.8 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
+                        {item.pressure.toFixed(1)}x
+                      </span>
+                    </div>
+                    <div className="col-span-3 text-center">
+                      <span className="text-sm font-black text-orange-600">{item.currentDelay}</span>
+                      <span className="text-[9px] text-slate-400 font-black ml-1">/ {item.everyX}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Atraso Individual */}
           <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 transition-all hover:shadow-xl group">

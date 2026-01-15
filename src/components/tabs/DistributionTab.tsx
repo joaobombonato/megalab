@@ -100,26 +100,32 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
       };
   }, [draws]);
 
-  // Enhanced Zone Patterns logic with Tiers
+  // Enhanced Zone Patterns logic with Tiers (NOVA LÓGICA: por posição no ranking)
   const enhancedZonePatterns = React.useMemo(() => {
     if (!zonePatterns) return [];
     
-    // Classify all patterns
-    const classified = zonePatterns.map(p => {
+    // Ordenar por frequência e classificar por posição (cobertura acumulada)
+    const sorted = [...zonePatterns].sort((a, b) => b.count - a.count);
+    let cumPct = 0;
+    
+    const classified = sorted.map((p, idx) => {
         const pct = (p.count / draws.length) * 100;
+        cumPct += pct;
         const everyX = Math.round(draws.length / p.count);
         
+        // Classificação por posição: ~40% Ouro, ~70% O+P, ~90% O+P+B
         let classification = 'Raríssimo';
-        if (pct >= 4) classification = 'Ouro';
-        else if (pct >= 2) classification = 'Prata';
-        else if (pct >= 1) classification = 'Bronze';
-        else if (pct >= 0.5) classification = 'Raro';
+        if (cumPct <= 40) classification = 'Ouro';
+        else if (cumPct <= 70) classification = 'Prata';
+        else if (cumPct <= 90) classification = 'Bronze';
+        else if (cumPct <= 98) classification = 'Raro';
         
         return {
             ...p,
             pct: pct.toFixed(2),
             everyX,
-            classification
+            classification,
+            rank: idx + 1
         };
     });
 
@@ -140,50 +146,58 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
 
   // --- NOVOS RANKINGS DE GABARITOS (LINHAS, COLUNAS, QUADRANTES) ---
 
-  // 1. Ranking de Gabarito de Linhas (6 dígitos) - 5 tiers
+  // 1. Ranking de Gabarito de Linhas (6 dígitos) - 5 tiers (NOVA LÓGICA: por posição)
   const enhancedRowRankings = useMemo(() => {
     const rawRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getRowGabarito);
-    return rawRanking.map(r => {
+    // Já vem ordenado por frequência
+    let cumPct = 0;
+    return rawRanking.map((r, idx) => {
       const pctValue = parseFloat(r.freq);
-      let classification = 'Raríssimo';
-      if (pctValue >= 1.0) classification = 'Ouro';
-      else if (pctValue >= 0.5) classification = 'Prata';
-      else if (pctValue >= 0.25) classification = 'Bronze';
-      else if (pctValue >= 0.1) classification = 'Raro';
+      cumPct += pctValue;
       
-      return { ...r, classification };
+      let classification = 'Raríssimo';
+      if (cumPct <= 40) classification = 'Ouro';
+      else if (cumPct <= 70) classification = 'Prata';
+      else if (cumPct <= 90) classification = 'Bronze';
+      else if (cumPct <= 98) classification = 'Raro';
+      
+      return { ...r, classification, rank: idx + 1 };
     });
   }, [draws]);
 
-  // 2. Ranking de Gabarito de Colunas (Finais) - 5 tiers
+  // 2. Ranking de Gabarito de Colunas (Finais) - 5 tiers (NOVA LÓGICA: por posição)
   const enhancedColRankings = useMemo(() => {
     const rawRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getColumnGabarito);
-    return rawRanking.map(r => {
+    let cumPct = 0;
+    return rawRanking.map((r, idx) => {
       const pctValue = parseFloat(r.freq);
-      let classification = 'Raríssimo';
-      if (pctValue >= 0.2) classification = 'Ouro';
-      else if (pctValue >= 0.1) classification = 'Prata';
-      else if (pctValue >= 0.05) classification = 'Bronze';
-      else if (pctValue >= 0.02) classification = 'Raro';
+      cumPct += pctValue;
       
-      return { ...r, classification };
+      let classification = 'Raríssimo';
+      if (cumPct <= 40) classification = 'Ouro';
+      else if (cumPct <= 70) classification = 'Prata';
+      else if (cumPct <= 90) classification = 'Bronze';
+      else if (cumPct <= 98) classification = 'Raro';
+      
+      return { ...r, classification, rank: idx + 1 };
     });
   }, [draws]);
 
-  // 3. Ranking de Gabarito de Quadrantes (Combinações)
+  // 3. Ranking de Gabarito de Quadrantes (Combinações) - (NOVA LÓGICA: por posição)
   const enhancedQuadRankings = useMemo(() => {
     const rawRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getQuadrantGabarito);
-    return rawRanking.map(r => {
-      // Ouro: Padrões equilibrados (2-2-1-1, 2-1-2-1, 3-2-1-0)
-      // Usamos a frequência histórica para classificar
+    let cumPct = 0;
+    return rawRanking.map((r, idx) => {
       const pctValue = parseFloat(r.freq);
-      let classification = 'Raríssimo';
-      if (pctValue >= 10) classification = 'Ouro';
-      else if (pctValue >= 5) classification = 'Prata';
-      else if (pctValue >= 2) classification = 'Bronze';
-      else if (pctValue >= 1) classification = 'Raro';
+      cumPct += pctValue;
       
-      return { ...r, classification };
+      let classification = 'Raríssimo';
+      if (cumPct <= 40) classification = 'Ouro';
+      else if (cumPct <= 70) classification = 'Prata';
+      else if (cumPct <= 90) classification = 'Bronze';
+      else if (cumPct <= 98) classification = 'Raro';
+      
+      return { ...r, classification, rank: idx + 1 };
     });
   }, [draws]);
 
@@ -198,26 +212,32 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
     return ranking.filter(r => r.classification.toLowerCase() === filter.toLowerCase());
   };
 
-  // Estatísticas por tier para cada ranking
+  // Estatísticas por tier para cada ranking (NOVA LÓGICA: por posição)
   const zoneFilterStats = React.useMemo(() => {
      const ranking = zonePatterns || [];
+     if (ranking.length === 0) {
+       return { ouro: { count: 0, sumFreq: 0, pct: '0' }, prata: { count: 0, sumFreq: 0, pct: '0' }, bronze: { count: 0, sumFreq: 0, pct: '0' }, raro: { count: 0, sumFreq: 0, pct: '0' }, rarissimo: { count: 0, sumFreq: 0, pct: '0' }, atrasados: { count: 0, pct: '0', sumFreq: 0 } };
+     }
      
-     const countByTier = (tier: string) => {
-        const classified = ranking.filter(p => {
-            const pct = (p.count / draws.length) * 100;
-            if (tier === 'Ouro') return pct >= 4;
-            if (tier === 'Prata') return pct >= 2 && pct < 4;
-            if (tier === 'Bronze') return pct >= 1 && pct < 2;
-            if (tier === 'Raro') return pct >= 0.5 && pct < 1;
-            return pct < 0.5;
-        });
-        const sumFreq = classified.reduce((acc, p) => acc + p.count, 0);
-        return {
-            count: classified.length,
-            sumFreq,
-            pct: ((sumFreq / draws.length) * 100).toFixed(1)
-        };
-     };
+     // Ordenar por frequência e classificar por posição (cobertura acumulada)
+     const sorted = [...ranking].sort((a, b) => b.count - a.count);
+     let cumPct = 0;
+     const tierCounts = { ouro: 0, prata: 0, bronze: 0, raro: 0, rarissimo: 0 };
+     const tierSums = { ouro: 0, prata: 0, bronze: 0, raro: 0, rarissimo: 0 };
+     
+     sorted.forEach(p => {
+       const pct = (p.count / draws.length) * 100;
+       cumPct += pct;
+       
+       let tier: 'ouro' | 'prata' | 'bronze' | 'raro' | 'rarissimo' = 'rarissimo';
+       if (cumPct <= 40) tier = 'ouro';
+       else if (cumPct <= 70) tier = 'prata';
+       else if (cumPct <= 90) tier = 'bronze';
+       else if (cumPct <= 98) tier = 'raro';
+       
+       tierCounts[tier]++;
+       tierSums[tier] += p.count;
+     });
 
      const atrasadosCount = ranking.filter(p => {
         const everyX = draws.length / p.count;
@@ -225,11 +245,11 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
      }).length;
 
      return {
-        ouro: countByTier('Ouro'),
-        prata: countByTier('Prata'),
-        bronze: countByTier('Bronze'),
-        raro: countByTier('Raro'),
-        rarissimo: countByTier('Raríssimo'),
+        ouro: { count: tierCounts.ouro, sumFreq: tierSums.ouro, pct: ((tierSums.ouro / draws.length) * 100).toFixed(1) },
+        prata: { count: tierCounts.prata, sumFreq: tierSums.prata, pct: ((tierSums.prata / draws.length) * 100).toFixed(1) },
+        bronze: { count: tierCounts.bronze, sumFreq: tierSums.bronze, pct: ((tierSums.bronze / draws.length) * 100).toFixed(1) },
+        raro: { count: tierCounts.raro, sumFreq: tierSums.raro, pct: ((tierSums.raro / draws.length) * 100).toFixed(1) },
+        rarissimo: { count: tierCounts.rarissimo, sumFreq: tierSums.rarissimo, pct: ((tierSums.rarissimo / draws.length) * 100).toFixed(1) },
         atrasados: { count: atrasadosCount, pct: '0', sumFreq: 0 }
      };
   }, [zonePatterns, draws.length]);
@@ -885,7 +905,7 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
         <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-xl mb-8">
             <div className="flex items-center gap-2 mb-3">
                 <div className="w-2 h-2 bg-indigo-500 rounded-full"></div>
-                <span className="text-xs font-black text-indigo-700 uppercase">Legenda e Classificação de Zonas (Base 3.000 jogos)</span>
+                <span className="text-xs font-black text-indigo-700 uppercase">Legenda e Classificação de Zonas</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
@@ -898,11 +918,11 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
                     </p>
                 </div>
                 <div className="space-y-2 border-l border-indigo-100 pl-4">
-                    <p className="text-[10px] text-indigo-800 font-bold uppercase tracking-tight">Tiers de Frequência:</p>
+                    <p className="text-[10px] text-indigo-800 font-bold uppercase tracking-tight">Tiers de Frequência (por posição):</p>
                     <p className="text-[10px] text-slate-600 leading-relaxed">
-                        <span className="text-yellow-600 font-black">Ouro:</span> ≥ 4.0% ({Math.floor(draws.length * 0.04)}+ ocorrências) <br/>
-                        <span className="text-slate-500 font-black">Prata:</span> 2.0% a 3.9% ({Math.floor(draws.length * 0.02)}-{Math.floor(draws.length * 0.04) - 1}) <br/>
-                        <span className="text-orange-600 font-black">Bronze:</span> 1.0% a 1.9% ({Math.floor(draws.length * 0.01)}-{Math.floor(draws.length * 0.02) - 1})
+                        <span className="text-yellow-600 font-black">Ouro:</span> Top padrões (cobertura ~40%) <br/>
+                        <span className="text-slate-500 font-black">Prata:</span> Padrões médios (cobertura ~70%) <br/>
+                        <span className="text-orange-600 font-black">Bronze:</span> Padrões comuns (cobertura ~90%)
                     </p>
                 </div>
                 <div className="bg-white/50 p-3 rounded-lg border border-indigo-100 flex flex-col justify-center">
@@ -932,7 +952,8 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
                     })
                     .join(', ');
 
-                const isLate = p.currentDelay > p.everyX;
+                // Alerta apenas para Ouro (nova política de tiers)
+                const isLate = p.classification === 'Ouro' && p.currentDelay > p.everyX;
                 
                 return (
                     <div key={i} className={`border p-4 rounded-2xl transition group flex flex-col justify-between ${
@@ -1028,10 +1049,11 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
                           <p className="text-[10px] text-slate-600 leading-relaxed mb-2">
                               <strong>L1</strong> a <strong>L6</strong> = Linhas 01-10 até 51-60. O número após o hífen indica dezenas na linha.
                           </p>
+                          <p className="text-[10px] text-emerald-800 font-bold uppercase tracking-tight mb-1">Tiers de Frequência (por posição):</p>
                           <p className="text-[10px] text-slate-500 leading-tight italic">
-                              <span className="text-yellow-600 font-black">Ouro:</span> ≥ 1.0% ({Math.floor(draws.length * 0.01)}+ jogos) | 
-                              <span className="text-slate-500 font-black mx-1">Prata:</span> ≥ 0.5% ({Math.floor(draws.length * 0.005)}+) | 
-                              <span className="text-orange-600 font-black">Bronze:</span> ≥ 0.25% ({Math.floor(draws.length * 0.0025)}+)
+                              <span className="text-yellow-600 font-black">Ouro:</span> Top padrões (cobertura ~40%) | 
+                              <span className="text-slate-500 font-black mx-1">Prata:</span> Padrões médios (~70%) | 
+                              <span className="text-orange-600 font-black">Bronze:</span> Padrões comuns (~90%)
                           </p>
                       </div>
                       <div className="md:w-72 bg-white/50 p-2 rounded-lg border border-emerald-100 flex flex-col justify-center">
@@ -1048,7 +1070,8 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                    {getFilteredRanking(enhancedRowRankings, rowGabaritoFilter).map((r, i) => {
                        const avgInterval = r.count > 0 ? Math.round(draws.length / r.count) : 0;
-                       const isLate = r.currentDelay > avgInterval;
+                       // Linhas: SEM alertas visuais (nova política de tiers)
+                       const isLate = false;
                        return (
                            <div key={i} className={`p-4 rounded-2xl group transition hover:shadow-md border flex flex-col justify-between ${
                                isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-emerald-200'
@@ -1151,10 +1174,11 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
                           <p className="text-[10px] text-slate-600 leading-relaxed mb-2">
                               <strong>C1</strong> a <strong>C10</strong> = Colunas (Finais 1 a 0). O número após o hífen indica dezenas na coluna.
                           </p>
+                          <p className="text-[10px] text-purple-800 font-bold uppercase tracking-tight mb-1">Tiers de Frequência (por posição):</p>
                           <p className="text-[10px] text-slate-500 leading-tight italic">
-                              <span className="text-yellow-600 font-black">Ouro:</span> ≥ 0.2% ({Math.floor(draws.length * 0.002)}+ jogos) | 
-                              <span className="text-slate-500 font-black mx-1">Prata:</span> ≥ 0.1% ({Math.floor(draws.length * 0.001)}+) | 
-                              <span className="text-orange-600 font-black">Bronze:</span> ≥ 0.05% ({Math.floor(draws.length * 0.0005)}+)
+                              <span className="text-yellow-600 font-black">Ouro:</span> Top padrões (cobertura ~40%) | 
+                              <span className="text-slate-500 font-black mx-1">Prata:</span> Padrões médios (~70%) | 
+                              <span className="text-orange-600 font-black">Bronze:</span> Padrões comuns (~90%)
                           </p>
                       </div>
                       <div className="md:w-72 bg-white/50 p-2 rounded-lg border border-purple-100 flex flex-col justify-center">
@@ -1171,7 +1195,8 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                    {getFilteredRanking(enhancedColRankings, colGabaritoFilter).map((r, i) => {
                        const avgInterval = r.count > 0 ? Math.round(draws.length / r.count) : 0;
-                       const isLate = r.currentDelay > avgInterval;
+                       // Colunas: SEM alertas visuais (nova política de tiers)
+                       const isLate = false;
                        return (
                            <div key={i} className={`p-4 rounded-2xl group transition hover:shadow-md border flex flex-col justify-between ${
                                isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-purple-200'
@@ -1274,10 +1299,11 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
                           <p className="text-[10px] text-slate-600 leading-relaxed mb-2">
                               <strong>Q1</strong> a <strong>Q4</strong> = Quadrantes SupEsq, SupDir, InfEsq, InfDir. O número indica dezenas no bloco.
                           </p>
+                          <p className="text-[10px] text-amber-800 font-bold uppercase tracking-tight mb-1">Tiers de Frequência (por posição):</p>
                           <p className="text-[10px] text-slate-500 leading-tight italic">
-                              <span className="text-yellow-600 font-black uppercase tracking-tighter mr-1">Ouro:</span> Frequência ≥ 10% | 
-                              <span className="text-slate-500 font-black uppercase tracking-tighter mx-1">Prata:</span> ≥ 5% | 
-                              <span className="text-orange-600 font-black uppercase tracking-tighter ml-1">Bronze:</span> ≥ 2%
+                              <span className="text-yellow-600 font-black uppercase tracking-tighter mr-1">Ouro:</span> Top padrões (~40%) | 
+                              <span className="text-slate-500 font-black uppercase tracking-tighter mx-1">Prata:</span> Padrões médios (~70%) | 
+                              <span className="text-orange-600 font-black uppercase tracking-tighter ml-1">Bronze:</span> Padrões comuns (~90%)
                           </p>
                       </div>
                       <div className="md:w-72 bg-white/50 p-2 rounded-lg border border-amber-100 flex flex-col justify-center">
@@ -1294,7 +1320,8 @@ export const DistributionTab: React.FC<DistributionTabProps> = ({ draws, analysi
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                    {getFilteredRanking(enhancedQuadRankings, quadGabaritoFilter).map((r, i) => {
                        const avgInterval = r.count > 0 ? Math.round(draws.length / r.count) : 0;
-                       const isLate = r.currentDelay > avgInterval;
+                       // Quadrantes: alertas para Ouro e Prata (nova política de tiers)
+                       const isLate = (r.classification === 'Ouro' || r.classification === 'Prata') && r.currentDelay > avgInterval;
                        return (
                            <div key={i} className={`p-4 rounded-2xl group transition hover:shadow-md border flex flex-col justify-between ${
                                isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-amber-200'

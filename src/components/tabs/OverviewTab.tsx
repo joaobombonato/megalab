@@ -3,6 +3,7 @@ import { Draw } from '../../types';
 import { StatsEngine } from '../../core/stats';
 import { AlertsEngine, PATTERN_CONFIGS } from '../../core/alerts';
 import { DistributionEngine } from '../../core/distribution';
+import { ZonesEngine } from '../../core/zones';
 import { CyclesEngine } from '../../core/cycles';
 import { ClusterEngine } from '../../core/clusters';
 import { Trophy, TrendingUp, AlertTriangle, Calendar, CheckCircle2 } from 'lucide-react';
@@ -320,8 +321,104 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
         { label: 'Quad. Vazios', value: emptyQuads, ...getAnalysis('emptyQuads', emptyQuads) },
     ];
 
+    // Calcular tier do padrão de zonas atual
+    const zonePatterns = ZonesEngine.analyzeZonePatterns(draws);
+    const currentZonePattern = zonePatterns.find((p: any) => {
+       // Comparar padrão formatado
+       const pZones = p.pattern.split(', ');
+       const currentZones: string[] = [];
+       if (zoneCountsArr[0] > 0) currentZones.push('01-09');
+       if (zoneCountsArr[1] > 0) currentZones.push('10-19');
+       if (zoneCountsArr[2] > 0) currentZones.push('20-29');
+       if (zoneCountsArr[3] > 0) currentZones.push('30-39');
+       if (zoneCountsArr[4] > 0) currentZones.push('40-49');
+       if (zoneCountsArr[5] > 0) currentZones.push('50-59');
+       if (zoneCountsArr[6] > 0) currentZones.push('60');
+       return pZones.join(', ') === currentZones.join(', ');
+    });
+    
+    // Calcular tier do padrão de zonas (por posição)
+    let zoneTier = 'Raro';
+    let zoneAlert = false;
+    if (zonePatterns && zonePatterns.length > 0) {
+       const sorted = [...zonePatterns].sort((a: any, b: any) => b.count - a.count);
+       let cumPct = 0;
+       sorted.forEach((p: any, idx: number) => {
+          const pct = (p.count / draws.length) * 100;
+          cumPct += pct;
+          if (currentZonePattern && p.pattern === currentZonePattern.pattern) {
+             zoneTier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : cumPct <= 90 ? 'Bronze' : 'Raro';
+             // Alerta só para Ouro atrasado
+             const everyX = Math.round(draws.length / p.count);
+             zoneAlert = zoneTier === 'Ouro' && currentZonePattern.currentDelay > everyX;
+          }
+       });
+    }
+    
+    // Formatação melhorada de Zonas (Z1, Z2...)
+    const zonesFmt = zoneCountsArr.map((cnt, i) => 
+       cnt > 0 ? `Z${i === 6 ? '60' : i + 1}-${cnt}` : null
+    ).filter(Boolean).join(', ');
+
+    // Calcular tier e alerta de Quadrantes
+    const quadRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getQuadrantGabarito);
+    const currentQuadPattern = DistributionEngine.getQuadrantGabarito(nums);
+    let quadTier = 'Raro';
+    let quadAlert = false;
+    if (quadRanking && quadRanking.length > 0) {
+       let cumPct = 0;
+       quadRanking.forEach((r: any) => {
+          const pct = parseFloat(r.freq);
+          cumPct += pct;
+          if (r.name === currentQuadPattern) {
+             quadTier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : cumPct <= 90 ? 'Bronze' : 'Raro';
+             // Alerta para Ouro+Prata atrasados
+             const everyX = draws.length / r.count;
+             quadAlert = (quadTier === 'Ouro' || quadTier === 'Prata') && r.currentDelay > everyX;
+          }
+       });
+    }
+    
+    // Formatação de Quadrantes (Q1-X, Q2-X...)  
+    const quadFmt = currentQuadPattern.split('-').map((cnt: string, i: number) => `Q${i + 1}-${cnt}`).join(', ');
+
+    // Calcular gabarito de Linhas
+    const currentRowPattern = DistributionEngine.getRowGabarito(nums);
+    const rowRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getRowGabarito);
+    let rowTier = 'Raro';
+    if (rowRanking && rowRanking.length > 0) {
+       let cumPct = 0;
+       rowRanking.forEach((r: any) => {
+          const pct = parseFloat(r.freq);
+          cumPct += pct;
+          if (r.name === currentRowPattern) {
+             rowTier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : cumPct <= 90 ? 'Bronze' : 'Raro';
+          }
+       });
+    }
+    const rowFmt = currentRowPattern.split('-').map((cnt: string, i: number) => `L${i + 1}-${cnt}`).join(', ');
+
+    // Calcular gabarito de Colunas
+    const currentColPattern = DistributionEngine.getColumnGabarito(nums);
+    const colRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getColumnGabarito);
+    let colTier = 'Raro';
+    if (colRanking && colRanking.length > 0) {
+       let cumPct = 0;
+       colRanking.forEach((r: any) => {
+          const pct = parseFloat(r.freq);
+          cumPct += pct;
+          if (r.name === currentColPattern) {
+             colTier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : cumPct <= 90 ? 'Bronze' : 'Raro';
+          }
+       });
+    }
+    const colFmt = currentColPattern.split('-').map((cnt: string, i: number) => `C${i + 1}-${cnt}`).join(', ');
+
     const detailedStats = [
-        { label: 'Zonas', value: zonesStr, fullWidth: true },
+        { label: 'Zonas', value: zonesFmt, tier: zoneTier, alert: zoneAlert, fullWidth: true },
+        { label: 'Linhas', value: rowFmt, tier: rowTier, alert: false, fullWidth: true },
+        { label: 'Colunas', value: colFmt, tier: colTier, alert: false, fullWidth: true },
+        { label: 'Quadrantes', value: quadFmt, tier: quadTier, alert: quadAlert, fullWidth: true },
         { label: 'Template', value: templateName, fullWidth: true },
     ];
 
@@ -427,12 +524,36 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                 {lastGameStats.detailedStats.map((stat, i) => (
-                    <div key={i} className="bg-white border border-slate-200 p-3 rounded-xl flex flex-col justify-center items-center text-center shadow-sm">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">{stat.label}</span>
-                        <span className="text-sm font-black text-slate-800 break-all">{stat.value}</span>
-                    </div>
-                 ))}
+                 {lastGameStats.detailedStats.map((stat: any, i: number) => {
+                     // Determinar estilo do card baseado no tier e alerta
+                     const isRaro = stat.tier === 'Raro';
+                     const isRarissimo = stat.tier === 'Raríssimo';
+                     const cardClass = stat.alert 
+                         ? 'bg-amber-50 border-amber-300 ring-1 ring-amber-200' 
+                         : isRarissimo 
+                             ? 'bg-pink-50 border-pink-300' 
+                             : isRaro 
+                                 ? 'bg-amber-50 border-amber-200' 
+                                 : 'bg-white border-slate-200';
+                     
+                     return (
+                         <div key={i} className={`border p-3 rounded-xl flex flex-col justify-center items-center text-center shadow-sm ${cardClass}`}>
+                             <div className="flex items-center gap-2 mb-1">
+                                 <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">{stat.label}</span>
+                                 {/* Badge só para Ouro/Prata/Bronze */}
+                                 {stat.tier && !isRaro && !isRarissimo && (
+                                     <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded ${
+                                         stat.tier === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
+                                         stat.tier === 'Prata' ? 'bg-slate-300 text-slate-800' : 
+                                         'bg-orange-400 text-white'
+                                     }`}>{stat.tier}</span>
+                                 )}
+                                 {stat.alert && <AlertTriangle size={12} className="text-amber-500 animate-pulse" />}
+                             </div>
+                             <span className="text-sm font-black text-slate-800 break-all">{stat.value}</span>
+                         </div>
+                     );
+                 })}
             </div>
             
             <div className="flex flex-wrap justify-center gap-4 mt-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">

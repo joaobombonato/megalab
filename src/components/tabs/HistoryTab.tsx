@@ -6,6 +6,8 @@ import { StatsEngine } from '../../core/stats';
 import { CyclesEngine } from '../../core/cycles';
 import { AlertsEngine } from '../../core/alerts';
 import { ClusterEngine } from '../../core/clusters';
+import { ZonesEngine } from '../../core/zones';
+import { DistributionEngine } from '../../core/distribution';
 import { FilterSimulator } from '../FilterSimulator';
 
 interface HistoryTabProps {
