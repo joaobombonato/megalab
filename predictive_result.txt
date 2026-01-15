@@ -1,0 +1,44 @@
+﻿­ƒö¼ AN├üLISE PREDITIVA REAL DOS ALERTAS
+
+Pergunta: Se eu olhar os alertas ANTES do sorteio, qual a taxa de acerto?
+
+================================================================================
+­ƒôè DISTRIBUI├ç├âO DOS SORTEIOS
+================================================================================
+
+Total de sorteios analisados: 2758
+
+ÔöîÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö¼ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö¼ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÉ
+Ôöé Cen├írio                                        Ôöé Quantidade Ôöé Percentual Ôöé
+Ôö£ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöñ
+Ôöé Ô£à Sem raro (todos filtros OK)                  Ôöé        246 Ôöé       8.9% Ôöé
+Ôöé ÔÜá´©Å Com raro E alerta ativo (recuper├ível)        Ôöé       1485 Ôöé      53.8% Ôöé
+Ôöé ÔØî Com raro MAS sem alerta (perdido)            Ôöé       1027 Ôöé      37.2% Ôöé
+ÔööÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö┤ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö┤ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÿ
+
+­ƒôè COBERTURA TOTAL: 1731/2758 (62.8%)
+
+================================================================================
+­ƒôè ESTAT├ìSTICAS DE ALERTAS
+================================================================================
+
+M├®dia de alertas ativos por sorteio: 87.5
+Total de alertas que acertaram: 1728
+Taxa de acerto por alerta: 0.72%
+
+================================================================================
+­ƒÆí INTERPRETA├ç├âO
+================================================================================
+
+1. FILTROS SECOS: 8.9% dos sorteios passam sem usar alertas
+2. ALERTAS RECUPERAM: 53.8% a mais
+3. PERDIDOS: 37.2% tinham raro SEM alerta ativo
+
+O sistema de alertas funciona assim:
+- 88 alertas ativos em m├®dia antes de cada sorteio
+- Quando um raro sai, ele ESTAVA nos alertas em 59.1% das vezes
+
+PARA O GERADOR:
+- Gerar jogos com valores recomendados = base segura
+- Incluir 1 valor raro do TOP alertas = aproveitar oportunidades
+

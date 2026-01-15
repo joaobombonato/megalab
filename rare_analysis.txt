@@ -1,0 +1,50 @@
+﻿­ƒö¼ AN├üLISE DE VALORES RAR├ìSSIMOS
+
+================================================================================
+­ƒôè QUANTOS SORTEIOS T├èM VALORES RAR├ìSSIMOS?
+================================================================================
+
+Total de sorteios: 2959
+Sorteios com PELO MENOS 1 rar├¡ssimo: 885 (29.9%)
+Sorteios com 2+ rar├¡ssimos: 128 (4.3%)
+
+­ƒôï Detalhamento por filtro:
+   odds: 77 (2.6%)
+   primes: 159 (5.4%)
+   fib: 105 (3.5%)
+   mult3: 222 (7.5%)
+   frame: 235 (7.9%)
+   emptyLines: 91 (3.1%)
+   emptyCols: 137 (4.6%)
+
+
+================================================================================
+ÔÜá´©Å PROBLEMA DOS ALERTAS SEMPRE ATIVOS
+================================================================================
+
+­ƒôï Alertas que ficam ativos >50% do tempo:
+   Primos val=6: Alerta ativo 98% do tempo
+   Fibonacci val=4: Alerta ativo 61% do tempo
+   M├║lt.3 val=6: Alerta ativo 98% do tempo
+   Moldura val=6: Alerta ativo 60% do tempo
+   LinhasVazias val=5: Alerta ativo 100% do tempo
+   ColunasVazias val=0: Alerta ativo 100% do tempo
+   ColunasVazias val=1: Alerta ativo 100% do tempo
+   ColunasVazias val=2: Alerta ativo 100% do tempo
+   ColunasVazias val=8: Alerta ativo 100% do tempo
+   ColunasVazias val=9: Alerta ativo 100% do tempo
+
+
+================================================================================
+­ƒÆí SUGEST├âO
+================================================================================
+
+Os valores "rar├¡ssimos" t├¬m dois problemas:
+1. Ocorrem raramente ÔåÆ alertas quase NUNCA acertam
+2. Por serem raros, sempre est├úo "atrasados" ÔåÆ alertas SEMPRE ativos
+
+SOLU├ç├âO: N├úo rastrear esses valores como raros/extras.
+- Consider├í-los "fora do escopo" do sistema
+- Quando acontecem, s├úo "outliers" n├úo previs├¡veis
+- Isso LIMPA os alertas e melhora a taxa de acerto
+

@@ -24,9 +24,12 @@ interface FilterConfig {
 }
 
 const FILTER_CONFIGS: FilterConfig[] = [
-  { id: 'sum', name: 'Somatoria', min: 21, max: 325, defaultMin: 132, defaultMax: 233, maxPossible: 345 },
-  { id: 'odds', name: 'Impares', min: 0, max: 6, defaultMin: 1, defaultMax: 4, maxPossible: 6 },
+  { id: 'sum', name: 'Somatoria', min: 21, max: 325, defaultMin: 135, defaultMax: 227, maxPossible: 345 },
+  // ATUALIZADO: Ímpares REC=[2,3,4], RARO=[1,5], IGNORAR=[0,6]
+  { id: 'odds', name: 'Impares', min: 0, max: 6, defaultMin: 2, defaultMax: 4, maxPossible: 6 },
+  // ATUALIZADO: Primos REC=[1,2,3], RARO=[0,4], IGNORAR=[5,6]
   { id: 'primes', name: 'Primos', min: 0, max: 6, defaultMin: 1, defaultMax: 3, maxPossible: 6 },
+  // ATUALIZADO: Fibonacci REC=[0,1,2], IGNORAR=[3,4]
   { id: 'fibonacci', name: 'Fibonacci', min: 0, max: 6, defaultMin: 0, defaultMax: 2, maxPossible: 6 },
   { id: 'mult3', name: 'Mult de 3', min: 0, max: 6, defaultMin: 1, defaultMax: 3, maxPossible: 6 },
   { id: 'frame', name: 'Moldura', min: 0, max: 6, defaultMin: 2, defaultMax: 4, maxPossible: 6 },
@@ -36,6 +39,7 @@ const FILTER_CONFIGS: FilterConfig[] = [
   { id: 'consecutive', name: 'Consecutivos', min: 0, max: 5, defaultMin: 0, defaultMax: 1, maxPossible: 5 },
   { id: 'insideOutside', name: 'Fora D10', min: 0, max: 6, defaultMin: 1, defaultMax: 3, maxPossible: 6, needsContext: true },
   { id: 'sameEnding3', name: 'Finais Triplos', min: 0, max: 2, defaultMin: 0, defaultMax: 0, maxPossible: 2 },
+  // ATUALIZADO: LinhasVazias REC=[1,2,3], IGNORAR=[0,4,5]
   { id: 'emptyLines', name: 'Linhas Vazias', min: 0, max: 5, defaultMin: 1, defaultMax: 3, maxPossible: 5 },
   { id: 'emptyCols', name: 'Colunas Vazias', min: 0, max: 9, defaultMin: 4, defaultMax: 6, maxPossible: 9 },
   { id: 'emptyQuads', name: 'Quadrantes Vazios', min: 0, max: 3, defaultMin: 0, defaultMax: 1, maxPossible: 3 },

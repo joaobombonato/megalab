@@ -222,6 +222,26 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
         if (nums[i] - nums[i-1] === 1) consec++;
     }
 
+    // Linhas Vazias (6 linhas: 01-10, 11-20, 21-30, 31-40, 41-50, 51-60)
+    const usedLines = new Set(nums.map(n => Math.floor((n-1)/10)));
+    const emptyLines = 6 - usedLines.size;
+    
+    // Colunas Vazias (10 colunas: finais 0-9)
+    const usedCols = new Set(nums.map(n => n % 10));
+    const emptyCols = 10 - usedCols.size;
+    
+    // Quadrantes Vazios (4 quadrantes)
+    const getQuadrant = (n: number) => {
+        const rowQ = Math.floor((n-1)/10);
+        const colQ = (n-1) % 10;
+        if (rowQ < 3 && colQ < 5) return 0;
+        if (rowQ < 3 && colQ >= 5) return 1;
+        if (rowQ >= 3 && colQ < 5) return 2;
+        return 3;
+    };
+    const usedQuads = new Set(nums.map(n => getQuadrant(n)));
+    const emptyQuads = 4 - usedQuads.size;
+
     const zoneCountsArr = Array(7).fill(0);
     nums.forEach(n => {
         if (n >= 1 && n <= 9) zoneCountsArr[0]++;
@@ -252,19 +272,25 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
         let normVal = val;
         if (key === 'sum') {
              const s = Number(val);
-             if (s < 132) normVal = '66-131';
-             else if (s < 155) normVal = '132-154';
-             else if (s < 184) normVal = '155-183';
-             else if (s < 211) normVal = '184-210';
-             else if (s < 234) normVal = '211-233';
-             else normVal = '234-331';
+             if (s < 135) normVal = '66-134';
+             else if (s < 163) normVal = '135-162';
+             else if (s < 183) normVal = '163-182';
+             else if (s < 203) normVal = '183-202';
+             else if (s < 228) normVal = '203-227';
+             else normVal = '228-331';
         }
 
         const count = data.distribution[String(normVal)] || 0;
         const total = draws.length;
         const pct = ((count / total) * 100).toFixed(1);
 
-        const isRare = (count / total) < 0.10; 
+        // Check se valor está em recommended, extra, ou nenhum (rarissimo)
+        const valToCheck = key === 'sum' ? normVal : val;
+        const inRecommended = data.recommended && data.recommended.includes(valToCheck);
+        const inExtra = data.extra && data.extra.includes(valToCheck);
+        
+        const isRare = inExtra && !inRecommended;
+        const isRarissimo = !inRecommended && !inExtra; // Fora de recomendados e extras
         const isConfirmed = confirmedPatternKeys.has(key);
         
         // Medal Logic
@@ -272,7 +298,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
         const queryVal = key === 'sum' ? Number(val) : val;
         const medal = getMedal(key, queryVal, analysis);
         
-        return { pct, alert: isRare, confirmed: isConfirmed, medal };
+        return { pct, alert: isRare, rarissimo: isRarissimo, confirmed: isConfirmed, medal };
     }
 
     const statsList = [
@@ -289,6 +315,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
         { label: 'Consecutivos', value: consec, ...getAnalysis('consecutive', consec) },
         { label: 'Dentro (d10)', value: inside, pct: '-', alert: false, confirmed: false, medal: null },
         { label: 'Fora (d10)', value: outside, ...getAnalysis('insideOutside', outside) }, 
+        { label: 'Lin. Vazias', value: emptyLines, ...getAnalysis('emptyLines', emptyLines) },
+        { label: 'Col. Vazias', value: emptyCols, ...getAnalysis('emptyCols', emptyCols) },
+        { label: 'Quad. Vazios', value: emptyQuads, ...getAnalysis('emptyQuads', emptyQuads) },
     ];
 
     const detailedStats = [
@@ -356,6 +385,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
                 {lastGameStats.statsList.map((stat, i) => {
                     const isConfirmed = stat.confirmed;
                     const isRare = stat.alert;
+                    const isRarissimo = stat.rarissimo;
                     
                     let cardClass = "bg-white border-slate-100";
                     let textClass = "text-slate-800";
@@ -368,6 +398,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
                          // Rare: Just Orange/Amber text and border.
                          cardClass = "bg-amber-50 border-amber-200 shadow-sm";
                          textClass = "text-amber-600";
+                    } else if (isRarissimo) {
+                         // Raríssimo: Pink/Wine color
+                         cardClass = "bg-pink-50 border-pink-300 shadow-sm";
+                         textClass = "text-pink-700";
                     }
 
                     return (
@@ -383,7 +417,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
                                 {stat.medal && <span className="text-xl ml-1" title="Ranking de Frequência">{stat.medal}</span>}
                             </div>
                             {stat.pct !== '-' && (
-                            <span className={`text-[10px] font-bold ${isConfirmed ? 'text-emerald-600' : (isRare ? 'text-amber-500' : 'text-emerald-600')}`}>
+                            <span className={`text-[10px] font-bold ${isConfirmed ? 'text-emerald-600' : (isRarissimo ? 'text-pink-600' : (isRare ? 'text-amber-500' : 'text-emerald-600'))}`}>
                                 {stat.pct}%
                             </span>
                             )}
@@ -406,7 +440,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
                 <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500"></span> Fora (d10)</span>
                 <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-600"></span> Repetida</span>
                 <span className="flex items-center gap-1.5 ml-4 text-amber-600"><span className="w-2 h-2 border border-amber-500 rounded-sm"></span> Alerta Raro</span>
-                <span className="flex items-center gap-1.5 ml-4 text-emerald-700"><AlertTriangle size={12} className="text-emerald-500 animate-pulse" /> Alerta Confirmado</span>
+                <span className="flex items-center gap-1.5 text-pink-600"><span className="w-2 h-2 border border-pink-400 rounded-sm"></span> Alerta Raríssimo</span>
+                <span className="flex items-center gap-1.5 text-emerald-700"><AlertTriangle size={12} className="text-emerald-500 animate-pulse" /> Alerta Confirmado</span>
             </div>
         </div>
       </div>

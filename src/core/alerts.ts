@@ -49,40 +49,40 @@ const ZEROS = [10, 20, 30, 40, 50, 60];
 export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
     sum: { 
         name: 'Somatória', emoji: '➕', color: 'amber',
-        // Faixas otimizadas baseadas em percentis reais (P10-P90 = recomendados, extremos = raros)
-        // Cobertura: 80% recomendados + 20% raros = 100%
-        recommended: ['132-154', '155-183', '184-210', '211-233'],
-        extra: ['21-131', '234-345'],
+        // ESTRUTURA OTIMIZADA (75.1% REC + 24.9% RARO)
+        // Faixas equilibradas baseadas em quartis
+        recommended: ['135-162', '163-182', '183-202', '203-227'],
+        extra: ['66-134', '228-331'],
         getDistrib: (results) => {
             const d: Record<string, number> = {};
-            // Todas as faixas possíveis
-            ['21-131', '132-154', '155-183', '184-210', '211-233', '234-345'].forEach(r => d[r] = 0);
+            ['66-134', '135-162', '163-182', '183-202', '203-227', '228-331'].forEach(r => d[r] = 0);
             results.forEach(r => {
                 const s = r.dezenas.reduce((a,b) => a+b, 0);
                 let key: string;
-                if (s < 132) key = '21-131';
-                else if (s < 155) key = '132-154';
-                else if (s < 184) key = '155-183';
-                else if (s < 211) key = '184-210';
-                else if (s < 234) key = '211-233';
-                else key = '234-345';
+                if (s < 135) key = '66-134';
+                else if (s < 163) key = '135-162';
+                else if (s < 183) key = '163-182';
+                else if (s < 203) key = '183-202';
+                else if (s < 228) key = '203-227';
+                else key = '228-331';
                 if (d[key] !== undefined) d[key]++;
             });
             return d;
         },
         getValue: (r) => {
             const s = r.dezenas.reduce((a,b) => a+b, 0);
-            if (s < 132) return '21-131';
-            if (s < 155) return '132-154';
-            if (s < 184) return '155-183';
-            if (s < 211) return '184-210';
-            if (s < 234) return '211-233';
-            return '234-345';
+            if (s < 135) return '66-134';
+            if (s < 163) return '135-162';
+            if (s < 183) return '163-182';
+            if (s < 203) return '183-202';
+            if (s < 228) return '203-227';
+            return '228-331';
         }
     },
     odds: { 
         name: 'Ímpares', emoji: '🟢', color: 'blue',
-        recommended: [1, 2, 3, 4], extra: [0, 5],
+        // ATUALIZADO: 1 é raro (280x), removido 0 (38x muito raro)
+        recommended: [2, 3, 4], extra: [1, 5],
         getDistrib: (results) => {
             const d: Record<string, number> = {};
             for(let i=0;i<=6;i++) d[i]=0;
@@ -104,7 +104,8 @@ export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
     },
     fibonacci: { 
         name: 'Fibonacci', emoji: '🌀', color: 'purple',
-        recommended: [0, 1, 2], extra: [3],
+        // ATUALIZADO: removido 3 (100x muito raro) do extra
+        recommended: [0, 1, 2], extra: [],
         getDistrib: (results) => {
             const d: Record<string, number> = {};
             for(let i=0;i<=6;i++) d[i]=0;
@@ -259,7 +260,8 @@ export const PATTERN_CONFIGS: Record<string, PatternConfig> = {
     },
     emptyLines: {
         name: 'Linhas Vazias', emoji: '↔️', color: 'green',
-        recommended: [1, 2, 3], extra: [0],
+        // ATUALIZADO: removido 0 (60x muito raro) do extra
+        recommended: [1, 2, 3], extra: [],
         unit: 'vazias',
         getDistrib: (results) => {
             const d: Record<string, number> = {};
