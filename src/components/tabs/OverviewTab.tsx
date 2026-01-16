@@ -54,14 +54,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
       
       // -- Past Patterns & Cycles
       const pastPatternData = AlertsEngine.calculatePatternData(pastDraws);
-      
       const cycleStartIdx = CyclesEngine.getCycleStartIdx(pastDraws);
       const closedCycles = CyclesEngine.findClosedCycles(pastDraws);
       const cycleStats = CyclesEngine.calculateCycleStats(closedCycles);
       const missingInCycle = CyclesEngine.getMissingInCycle(pastDraws);
       const cycleFailuresFn = () => closedCycles;
       const zoneFailures = DistributionEngine.calculateZoneFailures(pastDraws, cycleStartIdx, cycleFailuresFn);
-      
       const pastAlerts = AlertsEngine.consolidateAlerts(pastDraws, pastPatternData, zoneFailures, cycleStats, missingInCycle);
 
       // -- Past Atomic Patterns
@@ -396,7 +394,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
           }
        });
     }
-    const rowFmt = currentRowPattern.split('-').map((cnt: string, i: number) => `L${i + 1}-${cnt}`).join(', ');
+    const rowParts = currentRowPattern.includes('-') ? currentRowPattern.split('-') : currentRowPattern.split('');
+    const rowFmt = rowParts.map((cnt: string, i: number) => `L${i + 1}-${cnt}`).join(', ');
 
     // Calcular gabarito de Colunas
     const currentColPattern = DistributionEngine.getColumnGabarito(nums);

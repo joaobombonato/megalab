@@ -33,6 +33,36 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
     return new Set(CyclesEngine.findClosedCycles(draws).map((c: any) => c.contest));
   }, [draws]);
 
+  // Cache de rankings para performance (calculado uma vez)
+  const rankingsCache = useMemo(() => {
+    const zonePatterns = ZonesEngine.analyzeZonePatterns(draws);
+    const rowRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getRowGabarito);
+    const colRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getColumnGabarito);
+    const quadRanking = DistributionEngine.calculateGabaritoRanking(draws, DistributionEngine.getQuadrantGabarito);
+    
+    // Pré-calcular tiers por posição para cada ranking
+    const calculateTierMap = (ranking: any[], keyField = 'name') => {
+      const map = new Map<string, { tier: string; pct: number }>();
+      if (!ranking || ranking.length === 0) return map;
+      
+      let cumPct = 0;
+      ranking.forEach((r: any) => {
+        const pct = keyField === 'pattern' ? (r.count / draws.length) * 100 : parseFloat(r.freq);
+        cumPct += pct;
+        const tier = cumPct <= 40 ? 'Ouro' : cumPct <= 70 ? 'Prata' : cumPct <= 90 ? 'Bronze' : cumPct <= 98 ? 'Raro' : 'Raríssimo';
+        map.set(r[keyField], { tier, pct: cumPct });
+      });
+      return map;
+    };
+    
+    return {
+      zones: calculateTierMap([...zonePatterns].sort((a, b) => b.count - a.count), 'pattern'),
+      rows: calculateTierMap(rowRanking),
+      cols: calculateTierMap(colRanking),
+      quads: calculateTierMap(quadRanking),
+    };
+  }, [draws]);
+
   // --- RETROACTIVE ALERT LOGIC ---
   const retroactiveStatus = useMemo(() => {
       // Performance Guard: Don't calculate if showing too many rows
@@ -419,6 +449,46 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
           const usedQuads = new Set(r.dezenas.map(n => getQuadrant(n)));
           const emptyQuads = 4 - usedQuads.size;
 
+          // === GABARITOS DE RANKINGS ===
+          // Zonas (Z1-Z6)
+          const zoneCountsArr = Array(7).fill(0);
+          r.dezenas.forEach((n: number) => {
+              if (n >= 1 && n <= 9) zoneCountsArr[0]++;
+              else if (n >= 10 && n <= 19) zoneCountsArr[1]++;
+              else if (n >= 20 && n <= 29) zoneCountsArr[2]++;
+              else if (n >= 30 && n <= 39) zoneCountsArr[3]++;
+              else if (n >= 40 && n <= 49) zoneCountsArr[4]++;
+              else if (n >= 50 && n <= 59) zoneCountsArr[5]++;
+              else if (n === 60) zoneCountsArr[6]++;
+          });
+          const zonePattern: string[] = [];
+          if (zoneCountsArr[0] > 0) zonePattern.push('01-09');
+          if (zoneCountsArr[1] > 0) zonePattern.push('10-19');
+          if (zoneCountsArr[2] > 0) zonePattern.push('20-29');
+          if (zoneCountsArr[3] > 0) zonePattern.push('30-39');
+          if (zoneCountsArr[4] > 0) zonePattern.push('40-49');
+          if (zoneCountsArr[5] > 0) zonePattern.push('50-59');
+          if (zoneCountsArr[6] > 0) zonePattern.push('60');
+          const zonePatternStr = zonePattern.join(', ');
+          const zoneFmt = zoneCountsArr.map((cnt, i) => cnt > 0 ? `Z${i === 6 ? '60' : i + 1}-${cnt}` : null).filter(Boolean).join(', ');
+          const zoneTierInfo = rankingsCache.zones.get(zonePatternStr);
+          
+          // Linhas (L1-L6)
+          const rowPattern = DistributionEngine.getRowGabarito(r.dezenas);
+          const rowParts = rowPattern.includes('-') ? rowPattern.split('-') : rowPattern.split('');
+          const rowFmt = rowParts.map((cnt: string, i: number) => `L${i + 1}-${cnt}`).join(', ');
+          const rowTierInfo = rankingsCache.rows.get(rowPattern);
+          
+          // Colunas (C1-C10)
+          const colPattern = DistributionEngine.getColumnGabarito(r.dezenas);
+          const colFmt = colPattern.split('-').map((cnt: string, i: number) => `C${i + 1}-${cnt}`).join(', ');
+          const colTierInfo = rankingsCache.cols.get(colPattern);
+          
+          // Quadrantes (Q1-Q4)
+          const quadPattern = DistributionEngine.getQuadrantGabarito(r.dezenas);
+          const quadFmt = quadPattern.split('-').map((cnt: string, i: number) => `Q${i + 1}-${cnt}`).join(', ');
+          const quadTierInfo = rankingsCache.quads.get(quadPattern);
+
           // Gap/Delay logic for Balls
           const composition = actualIdx > 0 ? draws.slice(Math.max(0, actualIdx - 10), actualIdx) : [];
           const getDelay = (num: number) => {
@@ -449,52 +519,54 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
               
               <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden group hover:border-emerald-200 transition">
                 {/* Header Info */}
-                <div className="bg-slate-50 border-b border-slate-100 px-6 py-3 flex flex-col gap-3">
-                   {/* Top Row: ID, Date, Template */}
-                   <div className="flex justify-between items-center flex-wrap gap-4">
+                <div className="bg-slate-50 border-b border-slate-100 px-6 py-4 flex flex-col gap-3">
+                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                       {/* Left: ID & Date */}
                        <div className="flex items-center gap-4">
-                          <span className="bg-slate-900 text-white px-3 py-1 rounded text-xs font-black">#{r.concurso}</span>
-                          <div className="flex flex-col">
-                              <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest"><Calendar size={12} /> {r.data}</span>
-                              <span className="text-[9px] font-black text-slate-500 uppercase mt-0.5">
-                                  Template: <span className={`${isTemplateConfirmed ? 'text-emerald-600 font-black animate-pulse bg-emerald-100 px-1 rounded' : 'text-emerald-600'}`}>{templateName} {isTemplateConfirmed && <AlertTriangle size={8} className="inline" />}</span>
-                              </span>
-                          </div>
+                          <span className="bg-slate-900 text-white px-3 py-1.5 rounded text-sm font-black">#{r.concurso}</span>
+                          <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                               <Calendar size={14} /> {r.data}
+                          </span>
                        </div>
-                   </div>
 
-                   {/* Banner: Alerts (Middle) */}
-                   {messages.length > 0 && (
-                      <div className="w-full bg-emerald-50 border border-emerald-100 rounded-lg p-2">
-                          <p className="text-[9px] font-black uppercase tracking-widest text-emerald-600 mb-1 flex items-center gap-1">
-                              <CheckCircle2 size={10} /> Alertas Confirmados:
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                              {messages.map((alert, i) => (
-                                  <span key={i} className="px-2 py-0.5 bg-white border border-emerald-200 rounded text-[9px] font-bold text-emerald-700 shadow-sm">
-                                      {alert}
-                                  </span>
-                              ))}
-                          </div>
-                      </div>
-                   )}
-
-                   {/* Bottom Row: Balls (Right aligned inside flow, or just block) */}
-                   <div className="flex justify-end gap-1 mt-1">
+                       {/* Right: Balls */}
+                       <div className="flex gap-1.5">
                           {r.dezenas.map(n => {
                               const delay = getDelay(n);
                               let ballStyle = 'bg-white text-slate-600 border-slate-200';
-                              if (delay === 1) ballStyle = 'bg-purple-600 text-white border-purple-400';
-                              else if (typeof delay === 'number') ballStyle = 'bg-emerald-500 text-white border-emerald-400';
-                              else ballStyle = 'bg-red-500 text-white border-red-400';
+                              if (delay === 1) ballStyle = 'bg-purple-600 text-white border-purple-400 shadow-purple-200';
+                              else if (typeof delay === 'number') ballStyle = 'bg-emerald-500 text-white border-emerald-400 shadow-emerald-200';
+                              else ballStyle = 'bg-red-500 text-white border-red-400 shadow-red-200';
 
                               return (
-                                  <div key={n} title={delay === 'F' ? 'FORA (novo)' : `Atraso: ${delay}`} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-black shadow-sm cursor-help transition-transform hover:scale-110 ${ballStyle}`}>
+                                  <div key={n} title={delay === 'F' ? 'FORA (novo)' : `Atraso: ${delay}`} className={`w-9 h-9 rounded-full border-2 flex items-center justify-center text-sm font-black shadow-sm cursor-help transition-transform hover:scale-110 ${ballStyle}`}>
                                       {String(n).padStart(2, '0')}
                                   </div>
                               )
                           })}
+                       </div>
                    </div>
+
+                   {/* Banner: Alerts */}
+                   {messages.length > 0 && (
+                      <div className="w-full bg-emerald-50 border border-emerald-100 rounded-lg p-3 mt-1">
+                          <p className="text-[9px] font-black uppercase tracking-widest text-emerald-600 mb-2 flex items-center gap-1.5">
+                              <CheckCircle2 size={12} /> Alertas Confirmados:
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                              {messages.map((alert, i) => (
+                                  <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-emerald-200 rounded text-[9px] font-bold text-emerald-700 shadow-sm">
+                                      {alert.replace('🎯 ', '')}
+                                  </span>
+                              ))}
+                              {isTemplateConfirmed && (
+                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-emerald-200 rounded text-[9px] font-bold text-emerald-700 shadow-sm">
+                                       Template: {templateName} (Confirmado)
+                                   </span>
+                              )}
+                          </div>
+                      </div>
+                   )}
                 </div>
 
                 {/* Information Grid */}
@@ -615,6 +687,105 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
                           </div>
                           {getPct('emptyQuads')}
                       </div>
+                   </div>
+                   
+                   {/* === SEÇÃO DE RANKINGS (Z/L/C/Q/Template) === */}
+                   <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-100">
+                        {/* Zonas */}
+                        {(() => {
+                            const tier = zoneTierInfo?.tier || 'Raro';
+                            const isRaro = tier === 'Raro';
+                            const isRarissimo = tier === 'Raríssimo';
+                            const cardClass = isRarissimo ? 'bg-pink-50 border-pink-300' : isRaro ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100';
+                            return (
+                                <div className={`p-3 rounded-xl border flex flex-col justify-center items-center text-center ${cardClass}`}>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[9px] font-bold text-indigo-600 uppercase tracking-wider">Zonas</span>
+                                        {!isRaro && !isRarissimo && (
+                                            <span className={`text-[7px] font-black uppercase px-1 py-0.5 rounded ${tier === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : tier === 'Prata' ? 'bg-slate-300 text-slate-800' : 'bg-orange-400 text-white'}`}>{tier}</span>
+                                        )}
+                                    </div>
+                                    <div className="text-[10px] font-black text-slate-800 break-all">{zoneFmt}</div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Linhas */}
+                        {(() => {
+                            const tier = rowTierInfo?.tier || 'Raro';
+                            const isRaro = tier === 'Raro';
+                            const isRarissimo = tier === 'Raríssimo';
+                            const cardClass = isRarissimo ? 'bg-pink-50 border-pink-300' : isRaro ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100';
+                            return (
+                                <div className={`p-3 rounded-xl border flex flex-col justify-center items-center text-center ${cardClass}`}>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[9px] font-bold text-emerald-600 uppercase tracking-wider">Linhas</span>
+                                        {!isRaro && !isRarissimo && (
+                                            <span className={`text-[7px] font-black uppercase px-1 py-0.5 rounded ${tier === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : tier === 'Prata' ? 'bg-slate-300 text-slate-800' : 'bg-orange-400 text-white'}`}>{tier}</span>
+                                        )}
+                                    </div>
+                                    <div className="text-[10px] font-black text-slate-800 break-all">{rowFmt}</div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Colunas - 2 Lines Format */}
+                        {(() => {
+                            const tier = colTierInfo?.tier || 'Raro';
+                            const isRaro = tier === 'Raro';
+                            const isRarissimo = tier === 'Raríssimo';
+                            const cardClass = isRarissimo ? 'bg-pink-50 border-pink-300' : isRaro ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100';
+                            
+                            // Divide cols logic - Split evenly
+                            const colsParts = colFmt.split(', ');
+                            const half = Math.ceil(colsParts.length / 2);
+                            const line1 = colsParts.slice(0, half).join(', ');
+                            const line2 = colsParts.slice(half).join(', ');
+
+                            return (
+                                <div className={`p-3 rounded-xl border flex flex-col justify-center items-center text-center ${cardClass}`}>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[9px] font-bold text-purple-600 uppercase tracking-wider">Colunas</span>
+                                        {!isRaro && !isRarissimo && (
+                                            <span className={`text-[7px] font-black uppercase px-1 py-0.5 rounded ${tier === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : tier === 'Prata' ? 'bg-slate-300 text-slate-800' : 'bg-orange-400 text-white'}`}>{tier}</span>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-col gap-0.5 w-full">
+                                       <div className="text-[9px] font-black text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis">{line1},</div>
+                                       <div className="text-[9px] font-black text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis">{line2}</div>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Quadrantes */}
+                        {(() => {
+                            const tier = quadTierInfo?.tier || 'Raro';
+                            const isRaro = tier === 'Raro';
+                            const isRarissimo = tier === 'Raríssimo';
+                            const cardClass = isRarissimo ? 'bg-pink-50 border-pink-300' : isRaro ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100';
+                            return (
+                                <div className={`p-3 rounded-xl border flex flex-col justify-center items-center text-center ${cardClass}`}>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[9px] font-bold text-amber-600 uppercase tracking-wider">Quadrantes</span>
+                                        {!isRaro && !isRarissimo && (
+                                            <span className={`text-[7px] font-black uppercase px-1 py-0.5 rounded ${tier === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : tier === 'Prata' ? 'bg-slate-300 text-slate-800' : 'bg-orange-400 text-white'}`}>{tier}</span>
+                                        )}
+                                    </div>
+                                    <div className="text-[10px] font-black text-slate-800 break-all">{quadFmt}</div>
+                                </div>
+                            );
+                        })()}
+
+                         {/* Template Card */}
+                        <div className={`p-3 rounded-xl border flex flex-col justify-center items-center text-center bg-slate-50 border-slate-100`}>
+                            <div className="flex items-center gap-2 mb-1">
+                                <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">Template</span>
+                            </div>
+                            <div className={`text-[9px] font-black uppercase ${isTemplateConfirmed ? 'text-emerald-600' : 'text-slate-800'} break-words leading-tight`}>
+                                {templateName}
+                            </div>
+                        </div>
                    </div>
                 </div>
               </div>

@@ -41,7 +41,10 @@ O gerador **CONSTRÓI** jogos de forma inteligente usando um **FUNIL**:
 
 4. **Padrões de Zonas** (aba Distribuição)
 
-5. **Gabarito de Linhas/Colunas** (sem Quadrantes - saturação baixa)
+5. **Gabaritos de Zonas/Linhas/Quadrantes** (aba Distribuição)
+
+   - Usar rankings **Ouro+Prata+Bronze** como filtro obrigatório (~90% cobertura)
+   - Colunas: Ignorar (saturação baixa)
 
 6. **Finais Zero** (10, 20, 30, 40, 50, 60)
    - Recomendado 0-1 finais zero
@@ -85,6 +88,7 @@ O gerador **CONSTRÓI** jogos de forma inteligente usando um **FUNIL**:
 1. Atrasos Individuais (Gap Study)
 2. Frequência Geral
 3. Faltantes do Ciclo Atual
+4. Alertas de Templates (Modelos de Composição)
 
 ---
 
@@ -111,6 +115,21 @@ O gerador **CONSTRÓI** jogos de forma inteligente usando um **FUNIL**:
 
 - Finais Triplos (recomendados ou raros alertados)
 - Agrupamentos (Alertas da aba Previsões)
+
+### Uso Prático de Alertas Complementares:
+
+Quando os alertas de **Repetidos** ou **Consecutivos** disparam, usar dados da aba Frequências:
+
+| Alerta Ativo     | Consultar                                | Ação                                                                                              |
+| ---------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Repetidos**    | Repetições do Anterior (aba Frequências) | Ver quais números do sorteio anterior têm maior histórico de repetição → Priorizar **OURO+PRATA** |
+| **Consecutivos** | Sequências Curtas D2 (aba Frequências)   | Ver quais sequências específicas são mais frequentes → Usar **OURO+PRATA**                        |
+
+> **Classificação por Terços:**
+>
+> - OURO: Top 1/3 (mais frequentes) → Sempre priorizar
+> - PRATA: Meio 1/3 → Usar quando disponível
+> - BRONZE: Bottom 1/3 → Fallback (ignorar na geração)
 
 ---
 
@@ -186,18 +205,21 @@ O critério **Vizinho** verifica se o valor **+1 ou -1** apareceu nos **últimos
 
 ### Uso na Geração de Jogos:
 
-| Ranking        | O+P+B | Alertas       | Observações                                |
-| -------------- | ----- | ------------- | ------------------------------------------ |
-| **Zonas**      | ~90%  | ✅ Ouro       | Filtro primário, alertar apenas Ouro       |
-| **Linhas**     | ~90%  | ❌            | Usar como filtro, sem alertas (ratio alto) |
-| **Colunas**    | ~90%  | ❌            | Saturação baixa, ignorar na geração        |
-| **Quadrantes** | ~90%  | ✅ Ouro+Prata | Filtro primário com alertas                |
+| Ranking        | Filtro Obrigatório | Alertas (Força Extra)  | Observações                                     |
+| -------------- | ------------------ | ---------------------- | ----------------------------------------------- |
+| **Zonas**      | ✅ O+P+B (~90%)    | ✅ Ouro atrasado       | Filtro primário, alerta dá prioridade           |
+| **Linhas**     | ✅ O+P+B (~90%)    | ❌ Sem alertas         | Filtro obrigatório, ratio de alertas muito alto |
+| **Colunas**    | ❌ Ignorar         | ❌ Não usar            | Saturação baixa, não usar na geração            |
+| **Quadrantes** | ✅ O+P+B (~90%)    | ✅ Ouro+Prata atrasado | Filtro primário, alerta dá prioridade           |
+
+> **Nota:** Alertas NÃO bloqueiam a geração. Servem apenas para dar "força extra" na priorização
+> de números quando um padrão atrasado está prestes a sair.
 
 ### Regras de Aceitação:
 
-- **Ouro/Prata/Bronze**: Sempre aceitar
-- **Raro**: Aceitar apenas se alerta de atraso ativo
-- **Raríssimo**: Nunca aceitar (ignorar completamente)
+- **Ouro/Prata/Bronze**: ✅ Sempre aceitar (filtro obrigatório)
+- **Raro**: ⚠️ Aceitar apenas se alerta de atraso ativo
+- **Raríssimo**: ❌ Nunca aceitar (ignorar completamente)
 
 ### Fallback:
 

@@ -21,10 +21,46 @@ const StatTable: React.FC<{
     data: MultiNumberStats[], 
     limit?: number;
     description?: string;
-}> = ({ title, data, limit = 0, description }) => {
+    showTiers?: boolean;
+}> = ({ title, data, limit = 0, description, showTiers = false }) => {
     const [filterMode, setFilterMode] = useState<'all' | 'alerts'>('alerts');
 
     if (!data || data.length === 0) return null;
+
+    // Calculate tiers based on position (divide into 3 equal parts)
+    const calculateTiers = (items: MultiNumberStats[]) => {
+        const sorted = [...items].sort((a, b) => b.count - a.count);
+        const total = sorted.length;
+        const thirdSize = Math.ceil(total / 3);
+        const tierMap = new Map<string, string>();
+        
+        sorted.forEach((item, idx) => {
+            if (idx < thirdSize) tierMap.set(item.key, 'OURO');
+            else if (idx < thirdSize * 2) tierMap.set(item.key, 'PRATA');
+            else tierMap.set(item.key, 'BRONZE');
+        });
+        return tierMap;
+    };
+
+    const tierMap = showTiers ? calculateTiers(data) : new Map();
+
+    const getTierBadge = (key: string) => {
+        if (!showTiers) return null;
+        const tier = tierMap.get(key);
+        if (!tier) return null;
+        
+        const styles: Record<string, string> = {
+            'OURO': 'bg-yellow-400 text-yellow-900',
+            'PRATA': 'bg-slate-300 text-slate-800',
+            'BRONZE': 'bg-orange-400 text-white'
+        };
+        
+        return (
+            <span className={`text-[7px] font-black uppercase px-1 py-0.5 rounded ml-1 ${styles[tier]}`}>
+                {tier}
+            </span>
+        );
+    };
 
     // Filter logic
     const filteredData = filterMode === 'alerts' 
@@ -50,6 +86,7 @@ const StatTable: React.FC<{
                 <div className="flex items-center justify-between mb-2">
                     <h3 className="text-sm font-black text-slate-800 uppercase italic tracking-wider flex items-center gap-2">
                         {title}
+                        {showTiers && <span className="text-[8px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">O+P+B</span>}
                     </h3>
                     <div className="flex gap-1">
                         <button 
@@ -95,7 +132,10 @@ const StatTable: React.FC<{
                             
                             return (
                                 <tr key={item.key} className={`text-[10px] hover:bg-slate-50 transition ${isAlert ? 'bg-amber-50/50' : ''}`}>
-                                    <td className="px-3 py-2 font-black text-slate-700 break-words">{item.key}</td>
+                                    <td className="px-3 py-2 font-black text-slate-700 break-words">
+                                        {item.key}
+                                        {getTierBadge(item.key)}
+                                    </td>
                                     <td className="px-2 py-2 font-medium text-center">{item.count}x</td>
                                     <td className={`px-2 py-2 font-black text-center ${isAlert ? 'text-amber-600' : 'text-slate-700'}`}>
                                         {item.currentDelay}
@@ -377,7 +417,7 @@ export const FrequencyTab: React.FC<FrequencyTabProps> = ({ draws, analysis }) =
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
           <StatTable title="Duplas Mais Frequentes" data={splitByAvg(analysis.pairs)} description="Tendências recorrentes" />
           <StatTable title="Duplas Menos Frequentes" data={splitByAvg(analysis.pairs, true)} description="Combinações raras" />
-          <StatTable title="Repetições do Anterior" data={analysis.specificRepeats.sort((a:any, b:any) => b.count - a.count)} description="Índice de retorno imediato" />
+          <StatTable title="Repetições do Anterior" data={analysis.specificRepeats.sort((a:any, b:any) => b.count - a.count)} description="Índice de retorno imediato" showTiers={true} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -391,7 +431,7 @@ export const FrequencyTab: React.FC<FrequencyTabProps> = ({ draws, analysis }) =
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <StatTable title="Sequências Curtas (D2)" data={filteredSeq2.sort((a:any,b:any)=>b.count-a.count)} description="Viabilidade ≥ 15x" />
+          <StatTable title="Sequências Curtas (D2)" data={filteredSeq2.sort((a:any,b:any)=>b.count-a.count)} description="Viabilidade ≥ 15x" showTiers={true} />
           <StatTable title="Sequências Médias (D3)" data={analysis.seq3.sort((a:any,b:any)=>b.count-a.count)} description="Três números seguidos" />
       </div>
       
