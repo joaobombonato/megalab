@@ -69,7 +69,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({ draws, analysis }) => {
       if (limit === 0 || limit > 100) return {};
 
       const statusMap: Record<number, { 
-          stats: Record<string, { confirmed: boolean, rare: boolean, pct: string, medal: string | null }>,
+          stats: Record<string, { confirmed: boolean, rare: boolean, rarissimo: boolean, pct: string, medal: string | null }>,
           messages: string[],
           templateConfirmed: boolean 
       }> = {};

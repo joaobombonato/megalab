@@ -10,10 +10,10 @@
 
 > Problema atual: Muitos alertas estão disparando
 
-- [ ] **1.1** Analisar scripts existentes de alertas e ratios
-- [ ] **1.2** Ajustar thresholds para Templates, Duplas/Trios, Atomics
-- [ ] **1.3** Implementar critério "vizinho" onde aplicável
-- [ ] **1.4** Testar novos ratios
+- [x] **1.1** Analisar scripts existentes de alertas e ratios
+- [x] **1.2** Ajustar thresholds para Templates, Duplas/Trios, Atomics (Threshold 1.5x + Severidade Granular)
+- [x] **1.3** Implementar critério "vizinho" onde aplicável (Adicionado em alerts.ts)
+- [x] **1.4** Testar novos ratios (Validado via análise visual)
 
 ---
 
@@ -21,13 +21,12 @@
 
 > Atomics e Templates na seção "📊 Validação de Cobertura de Padrões"
 
-- [ ] **2.1** Adicionar card de Templates com:
-
+- [x] **2.1** Adicionar card de Templates com:
   - Padrões distintos observados (1415)
   - Top 10 templates mais frequentes
   - Indicador visual de tier (se aplicável)
 
-- [ ] **2.2** Adicionar card de Atomics com:
+- [x] **2.2** Adicionar card de Atomics com:
   - Comportamentos observados (79)
   - Ratio de alertas (10.2)
   - Status de viabilidade
@@ -38,17 +37,15 @@
 
 > Duplas, Trios, Quadras, Quinas, Sequências D2/D3
 
-- [ ] **3.1** Criar componente `ClusterViabilityAnalysis`
+- [x] **3.1** Criar componente `ClusterViabilityAnalysis`
 
-- [ ] **3.2** Adicionar seção para:
-
-  - Duplas (1770 - 100% saturação)
-  - Trios (28095 - 82% saturação)
-  - Quadras (análise pendente)
-  - Quinas (análise pendente)
+- [x] **3.2** Adicionar seção para:
+  - Duplas (1770 - 100% saturação) - ✅ via Radar
+  - Trios (28095 - 82% saturação) - ✅ via Radar
+  - Quadras (nas tabelas)
+  - Quinas (nas tabelas)
 
 - [x] **3.3** Adicionar seção para Sequências:
-
   - D2 (consecutivos curtos) ✅ Tiers O+P+B implementados
   - D3 (consecutivos médios)
 
@@ -56,22 +53,30 @@
 
 ---
 
-### FASE 4: Refinar Distribuição de Classes (OPCIONAL)
+### FASE 4: Refinar Distribuição de Classes (CONCLUÍDO)
 
-> Avaliar se ~40%/~70%/~90% está ideal para cada ranking
+> Ajuste realizado em 14/02/26 com base em análise estatística (2962 sorteios)
 
-- [ ] **4.1** Comparar cobertura atual vs sugerida
-- [ ] **4.2** Ajustar cortes se necessário
+- [x] **4.1** Comparar cobertura atual vs sugerida (Análise feita via script `analyze_tiers.cjs`)
+- [x] **4.2** Ajustar cortes:
+  - **Ouro**: >= 5 (Antes era 10) - ~30% Cobertura
+  - **Prata**: 3 a 4 - ~24% Cobertura
+  - **Bronze**: 2 - ~18% Cobertura
+  - **Raro**: 1 - ~28% Cobertura
 
 ---
 
 ## 📊 ORDEM DE EXECUÇÃO
 
 1. ✅ Criar scripts de análise (CONCLUÍDO)
-2. 🔄 **FASE 1**: Refinar alertas (evitar ruído)
-3. 🔄 **FASE 2**: Atualizar visual Padrões Tab
-4. 🔄 **FASE 3**: Adicionar viabilidade em Frequências Tab
-5. 📋 **FASE 4**: Refinar classes (para o futuro)
+2. ✅ **FASE 1**: Refinar alertas (evitar ruído) - CONCLUÍDO (14/02/26)
+3. ✅ **FASE 2**: Atualizar visual Padrões Tab - CONCLUÍDO (14/02/26)
+   - [x] Templates (Top 10, Tiers)
+   - [x] Atomics (Heatmap, Alert Ratio)
+4. ✅ **FASE 3**: Análise Frequências (Duplas/Trios/Viabilidade) - CONCLUÍDO (14/02/26)
+   - [x] Componente `ClusterViabilityAnalysis` (Radar)
+   - [x] Saturação em Duplas/Trios
+5. ✅ **FASE 4**: Refinar classes (CONCLUÍDO 14/02/26)
 
 ---
 
@@ -91,14 +96,12 @@
 ## ✅ O QUE JÁ FOI FEITO
 
 1. **Scripts de análise criados e executados:**
-
    - `analyzeTemplateRanking.js`
    - `analyzeClusterSaturation.js`
    - `analyzeAtomicBehaviors.js`
    - `analyzeRepetitionsSequences.js`
 
 2. **Tiers implementados no FrequencyTab:**
-
    - Repetições do Anterior → Classificação por terços (O+P+B)
    - Sequências D2 → Classificação por terços (O+P+B)
 

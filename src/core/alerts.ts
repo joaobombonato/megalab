@@ -396,12 +396,26 @@ export const AlertsEngine = {
             [...data.recommended, ...data.extra].forEach(v => {
                 const delay = data.delays[v];
                 const avg = parseFloat(data.avgIntervals[v]);
-                if (!isNaN(avg) && delay > avg) {
+                if (!isNaN(avg) && delay > avg * 1.5) {
+                    let severity: 'low' | 'medium' | 'high' = 'low';
+                    if (delay > avg * 3) severity = 'high';
+                    else if (delay > avg * 2) severity = 'medium';
+
+                    // Verificar "vizinho" no último sorteio para reduzir severidade
+                    // Se o último resultado foi vizinho do alvo (ex: alvo 3, saiu 2 ou 4), o padrão está "perto"
+                    // Isso reduz a urgência do alerta
+                    const lastDraw = _draws[_draws.length - 1];
+                    const lastValue = config.getValue(lastDraw, _draws.length - 1, _draws);
+                    const isNeighbor = Math.abs(Number(lastValue) - Number(v)) <= 1;
+
+                    if (isNeighbor && severity === 'high') severity = 'medium';
+                    else if (isNeighbor && severity === 'medium') severity = 'low';
+
                     alerts.push({
                         type: 'pattern',
                         category: config.name,
-                        message: `${v}${data.unit ? ' ' + data.unit : ''} está atrasado há ${delay} sorteios (média: ${avg.toFixed(1)})`,
-                        severity: delay > avg * 1.5 ? 'high' : 'medium',
+                        message: `${v}${data.unit ? ' ' + data.unit : ''} está atrasado há ${delay} sorteio(s) (média: ${avg.toFixed(1)})`,
+                        severity,
                         delay,
                         avg
                     });

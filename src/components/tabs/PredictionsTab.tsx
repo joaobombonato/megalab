@@ -112,6 +112,7 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({
 
   const highAlerts = consolidatedPatternsAlerts.filter((a: any) => a.severity === "high");
   const mediumAlerts = consolidatedPatternsAlerts.filter((a: any) => a.severity === "medium");
+  const lowAlerts = consolidatedPatternsAlerts.filter((a: any) => a.severity === "low");
 
 
   // Collect alerts ONLY from MOST FREQUENT categories (above average)
@@ -410,6 +411,19 @@ export const PredictionsTab: React.FC<PredictionsTabProps> = ({
                     <span className="bg-amber-200 text-amber-800 text-[7px] font-black px-1.5 py-0.5 rounded-full">{a.badge}</span>
                   </div>
                   <div className="text-xs font-black text-slate-800 leading-tight">{a.message}</div>
+                </div>
+              </div>
+            ))}
+
+            {lowAlerts.map((a: any, i: number) => (
+              <div key={i} className="bg-blue-50/80 border border-blue-100 p-4 rounded-2xl flex items-center gap-4 transition-all hover:scale-[1.02] opacity-80 hover:opacity-100">
+                <div className="bg-blue-400 text-white p-2 rounded-xl shadow-lg shadow-blue-400/20"><TrendingUp size={18} /></div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <div className="text-[9px] font-black text-blue-600 uppercase tracking-tighter">{a.category}</div>
+                    <span className="bg-blue-200 text-blue-800 text-[7px] font-black px-1.5 py-0.5 rounded-full">OBSERVAR</span>
+                  </div>
+                  <div className="text-xs font-black text-slate-700 leading-tight">{a.message}</div>
                 </div>
               </div>
             ))}

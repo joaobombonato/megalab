@@ -76,11 +76,8 @@ export function analyzeSumDistribution(
   }));
 
   // Percentis principais para as faixas
-  const p10 = sorted[Math.floor(0.1 * total)];
   const p25 = sorted[Math.floor(0.25 * total)];
-  const p50 = sorted[Math.floor(0.5 * total)];
   const p75 = sorted[Math.floor(0.75 * total)];
-  const p90 = sorted[Math.floor(0.9 * total)];
 
   // ESTRUTURA OTIMIZADA (75.1% REC + 24.9% RARO)
   // Recomendados: 135-227, Raros: 66-134 e 228-331

@@ -11,6 +11,7 @@ interface PatternsTabProps {
 
 export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => {
   const [templateFilter, setTemplateFilter] = React.useState('ouro');
+  const [showFullList, setShowFullList] = React.useState(false);
 
   // Atomic Logic (Simple Patterns)
   const atomicStats = React.useMemo(() => {
@@ -40,16 +41,15 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
     if (!templateRanking) return [];
     
     switch (templateFilter) {
-      case 'ouro': return templateRanking.filter((t: any) => t.count >= 10);
-      case 'prata': return templateRanking.filter((t: any) => t.count >= 5 && t.count < 10);
-      case 'bronze': return templateRanking.filter((t: any) => t.count >= 3 && t.count < 5);
-      case 'raro': return templateRanking.filter((t: any) => t.count === 2);
-      case 'rarissimo': return templateRanking.filter((t: any) => t.count === 1);
+      case 'ouro': return templateRanking.filter((t: any) => t.count >= 5);
+      case 'prata': return templateRanking.filter((t: any) => t.count >= 3 && t.count < 5);
+      case 'bronze': return templateRanking.filter((t: any) => t.count === 2);
+      case 'raro': return templateRanking.filter((t: any) => t.count === 1);
       case 'atrasados': 
         return templateRanking
             .filter((t: any) => t.currentDelay > t.everyX)
             .sort((a: any, b: any) => (b.currentDelay - b.everyX) - (a.currentDelay - a.everyX));
-      default: return templateRanking.filter((t: any) => t.count >= 10);
+      default: return templateRanking.filter((t: any) => t.count >= 5);
     }
   }, [templateRanking, templateFilter]);
 
@@ -68,11 +68,11 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         };
     };
     
-    const ouro = calc(10, 9999);
-    const prata = calc(5, 10);
-    const bronze = calc(3, 5);
-    const raro = calc(2, 3);
-    const raríssimoCalc = calc(1, 2);
+    const ouro = calc(5, 9999);
+    const prata = calc(3, 5);
+    const bronze = calc(2, 3);
+    const raro = calc(1, 2);
+    const raríssimoCalc = { count: 0, sumFreq: 0 }; // Depreciado na nova lógica (tudo < 2 é 1, tudo >= 5 é ouro)
 
     // Use the sum of all categorized occurrences as the denominator to ensure 100% distribution match
     const validTotal = ouro.sumFreq + prata.sumFreq + bronze.sumFreq + raro.sumFreq + raríssimoCalc.sumFreq;
@@ -157,8 +157,8 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         pattern: 'templates',
         name: 'Modelos de Composição (Templates)',
         emoji: '📈',
-        recommended: ['Ouro', 'Prata', 'Bronze', 'Raro'],
-        extra: ['Raríssimo'],
+        recommended: ['Ouro', 'Prata', 'Bronze'],
+        extra: ['Raro'],
         coverage: {
             recPct: recPctRaw,
             extraPct: 0.0, 
@@ -311,159 +311,268 @@ export const PatternsTab: React.FC<PatternsTabProps> = ({ draws, analysis }) => 
         })}
       </div>
 
+      {/* Top 10 Templates de Composição - Novo Visual */}
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
+         <div className="flex flex-col gap-6 mb-6 border-b border-slate-100 pb-6">
+            <div className="flex justify-between items-center">
+                <div>
+                    <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
+                        <TrendingUp size={24} className="text-blue-600" /> TOP 10 TEMPLATES
+                    </h3>
+                    <p className="text-slate-400 text-xs mt-1">Os modelos de composição mais frequentes da história</p>
+                </div>
+                <div className="text-right">
+                     <div className="text-3xl font-black text-slate-800 tracking-tighter">
+                        {((enhancedPatternsAnalysis.find(p => p.pattern === 'templates')?.saturation) || 0).toFixed(1)}%
+                     </div>
+                     <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Saturação Total</div>
+                </div>
+            </div>
+            
+            <div className="flex gap-2 text-[10px] font-bold uppercase text-slate-400">
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-400"></span> Ouro (Top 1-10)</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-300"></span> Prata (Top 11-30)</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-400"></span> Bronze</span>
+            </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+             {templateRanking.slice(0, 10).map((template: any, idx: number) => {
+                 const isLate = template.currentDelay > template.everyX;
+                 const isMuchLate = template.currentDelay > template.everyX * 2;
+                 
+                 return (
+                 <div key={idx} className={`relative overflow-hidden border p-4 rounded-xl transition group ${
+                     isMuchLate ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100 hover:border-blue-300 hover:shadow-md'
+                 }`}>
+                     <div className="absolute top-0 right-0 p-3 opacity-10 font-black text-6xl text-slate-900 leading-none -mt-2 -mr-2 select-none">
+                         #{idx + 1}
+                     </div>
+                     
+                     <div className="relative z-10">
+                        <div className="flex justify-between items-start mb-2">
+                           <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase flex items-center gap-1 ${
+                               idx < 3 ? 'bg-yellow-100 text-yellow-700 border border-yellow-200' : 'bg-slate-100 text-slate-600'
+                           }`}>
+                               {idx === 0 && '👑'} {template.classification}
+                           </span>
+                           <span className="text-[10px] text-slate-500 font-bold bg-white/50 px-1 rounded backdrop-blur-sm">
+                               {template.count}x ({template.freq})
+                           </span>
+                        </div>
+                        
+                        <div className="text-xs font-black text-slate-700 mb-3 pr-8">
+                            {template.name}
+                        </div>
+                        
+                        <div className="flex items-center gap-3 text-[10px]">
+                            <div className="flex flex-col">
+                                <span className="text-slate-400 uppercase font-bold text-[8px]">Média</span>
+                                <span className="font-mono font-bold text-slate-600">{Math.round(template.everyX)}</span>
+                            </div>
+                            <div className="w-px h-6 bg-slate-200"></div>
+                            <div className="flex flex-col">
+                                <span className={`${isLate ? 'text-amber-500' : 'text-slate-400'} uppercase font-bold text-[8px]`}>Atual</span>
+                                <span className={`font-mono font-bold ${isLate ? 'text-amber-600' : 'text-slate-600'}`}>
+                                    {template.currentDelay}
+                                </span>
+                            </div>
+                            
+                            {isLate && (
+                                <div className="ml-auto bg-amber-100 text-amber-700 px-2 py-1 rounded text-[9px] font-bold flex items-center gap-1 animate-pulse">
+                                    <AlertTriangle size={10} /> {isMuchLate ? 'CRÍTICO' : 'ATRASADO'}
+                                </div>
+                            )}
+                        </div>
+                     </div>
+                 </div>
+                 );
+             })}
+        </div>
+        
+        <div className="mt-6 text-center">
+            {!showFullList ? (
+                <button 
+                    onClick={() => setShowFullList(true)} 
+                    className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center justify-center gap-1 mx-auto transition-colors bg-blue-50 px-4 py-2 rounded-full border border-blue-100 hover:bg-blue-100"
+                >
+                    Ver todos os {templateRanking.length} templates <TrendingUp size={14} />
+                </button>
+            ) : (
+                <div className="mt-8 pt-8 border-t border-slate-100 animate-fadeIn">
+                    <div className="flex flex-col gap-6 mb-6">
+                        <div className="flex justify-between items-center">
+                            <h3 className="text-lg font-bold text-slate-700 flex items-center gap-2">
+                                📋 Lista Completa e Filtros
+                            </h3>
+                            <button 
+                                onClick={() => setShowFullList(false)}
+                                className="text-xs text-slate-400 hover:text-slate-600"
+                            >
+                                Ocultar lista
+                            </button>
+                        </div>
+                        
+                        <div className="flex bg-slate-50 p-1.5 rounded-2xl border border-slate-100 gap-1.5 flex-wrap items-center">
+                            <div className="flex gap-1 flex-wrap">
+                                {[
+                                    { id: 'ouro', label: `Ouro ${filterStats.ouro.pct}% (${filterStats.ouro.count})` },
+                                    { id: 'prata', label: `Prata ${filterStats.prata.pct}% (${filterStats.prata.count})` },
+                                    { id: 'bronze', label: `Bronze ${filterStats.bronze.pct}% (${filterStats.bronze.count})` },
+                                    { id: 'raro', label: `Raro ${filterStats.raro.pct}% (${filterStats.raro.count})` },
+                                    { id: 'rarissimo', label: `Raríssimo ${filterStats.rarissimo.pct}% (${filterStats.rarissimo.count})` }
+                                ].map(f => (
+                                    <button
+                                        key={f.id}
+                                        onClick={() => setTemplateFilter(f.id)}
+                                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap ${
+                                            templateFilter === f.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200'
+                                        }`}
+                                    >
+                                        {f.label}
+                                    </button>
+                                ))}
+                            </div>
+                            
+                            <div className="w-px h-6 bg-slate-200 mx-1 hidden md:block"></div>
+                            
+                            <button
+                                onClick={() => setTemplateFilter('atrasados')}
+                                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap border flex items-center gap-2 ${
+                                    templateFilter === 'atrasados' 
+                                        ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30 border-amber-600' 
+                                        : 'bg-white text-slate-400 border-slate-200 hover:border-amber-300 hover:text-amber-500 hover:bg-amber-50'
+                                }`}
+                            >
+                                <AlertTriangle size={12} className={templateFilter === 'atrasados' ? "text-white" : "text-amber-500"} />
+                                ⚠️ Atrasados ({filterStats.atrasados.count})
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
+                        {filteredTemplates.map((template: any) => {
+                            const isLate = template.currentDelay > template.everyX;
+                            return (
+                            <div key={template.name} className={`border p-4 rounded-xl transition group flex flex-col justify-between ${
+                                isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
+                            }`}>
+                                <div>
+                                    <div className="flex justify-between items-start mb-2">
+                                        <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase ${
+                                            template.classification === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
+                                            template.classification === 'Prata' ? 'bg-slate-300 text-slate-800' : 
+                                            template.classification === 'Bronze' ? 'bg-orange-400 text-white' : 
+                                            template.classification === 'Raro' ? 'bg-indigo-400 text-white' : 'bg-slate-600 text-slate-300'
+                                        }`}>
+                                            {template.classification}
+                                        </span>
+                                        <span className="text-[10px] text-slate-500 font-bold">{template.count}x</span>
+                                    </div>
+                                    <div className="text-xs font-black text-slate-700 group-hover:text-blue-600 transition mb-3">
+                                        {template.name}
+                                    </div>
+                                </div>
+                                <div className={`flex justify-between items-end border-t pt-2 ${isLate ? 'border-amber-200' : 'border-slate-200'}`}>
+                                    <div className="flex flex-col">
+                                        <div className="flex gap-2 text-[8px] font-black uppercase">
+                                            <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className="font-mono">{Math.round(template.everyX)}</span></span>
+                                            <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
+                                                {isLate && <AlertTriangle size={8} />}
+                                                Atraso: <span className="font-mono">{template.currentDelay}</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+        </div>
+      </div>
+
+      {/* Comportamentos Atômicos - Novo Visual Heatmap */}
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
         <div className="flex justify-between items-center mb-6">
             <div>
                 <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
-                    <TrendingUp size={24} className="text-blue-600" /> COMPORTAMENTOS ATÔMICOS
+                    <TrendingUp size={24} className="text-blue-600" /> ATÔMICOS (Heatmap)
                 </h3>
-                <p className="text-slate-400 text-xs mt-1">Frequência histórica de eventos individuais ("tijolos" de construção)</p>
+                <div className="flex gap-4 items-center mt-1">
+                    <p className="text-slate-400 text-xs">Identifique rapidamente números quentes e atrasados</p>
+                    <div className="bg-slate-100 px-2 py-0.5 rounded text-[10px] font-bold text-slate-500 uppercase tracking-tight">
+                        Alert Ratio: <span className="text-amber-600">{((atomicStats.filter((a: any) => a.status === 'late').length / atomicStats.length) * 100).toFixed(1)}%</span>
+                    </div>
+                </div>
             </div>
-            <div className="bg-blue-50 px-4 py-2 rounded-2xl border border-blue-100 shadow-sm">
-                <span className="text-blue-700 font-black text-sm uppercase tracking-tighter">
-                   {atomicStats?.length || 0} ativos
-                </span>
+            <div className="flex gap-2">
+                 <div className="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Quente
+                 </div>
+                 <div className="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span> Atrasado
+                 </div>
+                 <div className="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400">
+                    <span className="w-2 h-2 rounded-full bg-slate-200"></span> Neutro
+                 </div>
             </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {atomicStats
                 .filter((stat: any) => !(stat.qtd === 1 && stat.delay === 1)) // Filter out "1 de 1"
-                .slice(0, 15)
-                .map((stat: any, idx: number) => {
-                const isLate = stat.currentDelay > stat.avgInterval;
+                .slice(0, 20) // Top 20 atomic
+                .map((stat: any) => {
+                const status = stat.status || 'neutral';
+                
+                // Color mapping logic
+                const bgClass = 
+                    status === 'late' ? 'bg-amber-50 border-amber-200' :
+                    status === 'hot' ? 'bg-emerald-50 border-emerald-200' :
+                    status === 'cold' ? 'bg-slate-100 border-slate-200 opacity-60' :
+                    'bg-white border-slate-100';
+
+                const textClass = 
+                    status === 'late' ? 'text-amber-700' :
+                    status === 'hot' ? 'text-emerald-700' :
+                    'text-slate-600';
+
+                const barClass = 
+                    status === 'late' ? 'bg-amber-500' :
+                    status === 'hot' ? 'bg-emerald-500' :
+                    'bg-slate-300';
+
                 return (
-                <div key={stat.key} className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
-                    isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 hover:border-blue-300 hover:shadow-md'
-                }`}>
-                    <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm bg-white border shadow-sm ${
-                            idx < 3 ? 'text-amber-500 border-amber-200' : 'text-slate-400 border-slate-200'
-                        }`}>
-                            {idx + 1}
-                        </div>
-                        <div>
-                            <p className="font-bold text-slate-700">
-                                {stat.qtd} {stat.qtd === 1 ? 'nº' : 'nºs'} de {stat.delay} atrás
-                            </p>
-                            <div className="flex gap-2 text-xs font-medium text-slate-500">
-                                <span className={isLate ? 'text-amber-600 font-bold' : ''}>
-                                    Atraso: {stat.currentDelay}
-                                </span>
-                                <span>|</span>
-                                <span>Média: {stat.avgInterval.toFixed(1)}</span>
-                            </div>
-                        </div>
+                <div key={stat.key} className={`border p-3 rounded-xl flex flex-col justify-between transition hover:shadow-md ${bgClass}`}>
+                    <div className="flex justify-between items-start mb-2">
+                        <span className={`text-[10px] font-black uppercase ${textClass}`}>
+                            {stat.qtd} de {stat.delay}
+                        </span>
+                        <span className="text-[9px] font-bold text-slate-400 bg-white/50 px-1 rounded">
+                            #{stat.count}
+                        </span>
                     </div>
-                    <div className="text-right flex flex-col items-end">
-                         <span className="text-xs font-bold text-slate-500 mb-0.5">{stat.count}x ocorrências</span>
-                         <span className={`text-lg font-black leading-none ${idx < 5 ? 'text-blue-600' : 'text-slate-600'}`}>
-                             {stat.percentage.toFixed(1)}%
-                         </span>
-                         {isLate && (
-                            <div className="flex items-center justify-end gap-1 text-[9px] text-amber-600 font-bold uppercase mt-1">
-                                <AlertTriangle size={10} /> Atrasado
-                            </div>
-                         )}
+                    
+                    <div className="w-full bg-slate-200/50 h-1.5 rounded-full overflow-hidden mb-2">
+                        <div className={`h-full ${barClass}`} style={{ width: `${Math.min(stat.percentage * 2, 100)}%` }}></div>
+                    </div>
+
+                    <div className="flex justify-between items-end text-[9px] font-bold uppercase">
+                        <div className="flex flex-col">
+                            <span className="text-slate-400 text-[7px] leading-tight">Média</span>
+                            <span>{stat.avgInterval.toFixed(1)}</span>
+                        </div>
+                        <div className="flex flex-col text-right">
+                             <span className="text-slate-400 text-[7px] leading-tight">Atual</span>
+                             <span className={`${status === 'late' ? 'text-amber-600' : 'text-slate-600'}`}>
+                                 {stat.currentDelay}
+                             </span>
+                        </div>
                     </div>
                 </div>
             )})}
-        </div>
-      </div>
-
-      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
-        <div className="flex flex-col gap-6 mb-8 border-b border-slate-100 pb-6">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-widest flex items-center gap-3">
-                        <TrendingUp size={24} className="text-blue-600" /> Modelos de Composição (Templates)
-                    </h3>
-                    <p className="text-slate-400 text-xs mt-1">Ocorrência histórica de combinações de atrasos (Excel Logic)</p>
-                </div>
-                <div className="text-blue-600 font-black text-[10px] bg-blue-50 px-2 py-1 rounded-lg border border-blue-100 uppercase tracking-widest">
-                    {templateRanking.length} Ativos
-                </div>
-            </div>
-            
-            <div className="flex bg-slate-50 p-1.5 rounded-2xl border border-slate-100 gap-1.5 flex-wrap items-center">
-                <div className="flex gap-1 flex-wrap">
-                    {[
-                        { id: 'ouro', label: `Ouro ${filterStats.ouro.pct}% (${filterStats.ouro.count})` },
-                        { id: 'prata', label: `Prata ${filterStats.prata.pct}% (${filterStats.prata.count})` },
-                        { id: 'bronze', label: `Bronze ${filterStats.bronze.pct}% (${filterStats.bronze.count})` },
-                        { id: 'raro', label: `Raro ${filterStats.raro.pct}% (${filterStats.raro.count})` },
-                        { id: 'rarissimo', label: `Raríssimo ${filterStats.rarissimo.pct}% (${filterStats.rarissimo.count})` }
-                    ].map(f => (
-                        <button
-                            key={f.id}
-                            onClick={() => setTemplateFilter(f.id)}
-                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap ${
-                                templateFilter === f.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200'
-                            }`}
-                        >
-                            {f.label}
-                        </button>
-                    ))}
-                </div>
-                
-                <div className="w-px h-6 bg-slate-200 mx-1 hidden md:block"></div>
-                
-                {/* Filtro Atrasados Isolado */}
-                <button
-                    onClick={() => setTemplateFilter('atrasados')}
-                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase transition-all whitespace-nowrap border flex items-center gap-2 ${
-                        templateFilter === 'atrasados' 
-                            ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30 border-amber-600' 
-                            : 'bg-white text-slate-400 border-slate-200 hover:border-amber-300 hover:text-amber-500 hover:bg-amber-50'
-                    }`}
-                >
-                    <AlertTriangle size={12} className={templateFilter === 'atrasados' ? "text-white" : "text-amber-500"} />
-                    ⚠️ Atrasados ({filterStats.atrasados.count})
-                </button>
-            </div>
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-             {filteredTemplates.map((template: any) => {
-                 const isLate = template.currentDelay > template.everyX;
-                 return (
-                 <div key={template.name} className={`border p-5 rounded-2xl transition group flex flex-col justify-between ${
-                     isLate ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
-                 }`}>
-                     <div>
-                        <div className="flex justify-between items-start mb-2">
-                           <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase ${
-                               template.classification === 'Ouro' ? 'bg-yellow-400 text-yellow-900' : 
-                               template.classification === 'Prata' ? 'bg-slate-300 text-slate-800' : 
-                               template.classification === 'Bronze' ? 'bg-orange-400 text-white' : 
-                               template.classification === 'Raro' ? 'bg-indigo-400 text-white' : 'bg-slate-600 text-slate-300'
-                           }`}>
-                               {template.classification}
-                           </span>
-                           <span className="text-[10px] text-slate-500 font-bold">{template.count}x ocorrências</span>
-                        </div>
-                        <div className="text-sm font-black text-slate-700 group-hover:text-blue-600 transition mb-3">
-                            {template.name}
-                        </div>
-                     </div>
-                       <div className={`flex justify-between items-end border-t pt-3 ${isLate ? 'border-amber-200' : 'border-slate-200'}`}>
-                        <div className="flex flex-col">
-                            <div className="text-2xl font-black text-blue-500">{template.freq}</div>
-                            <div className="flex gap-2 text-[8px] font-black uppercase mt-1">
-                                <span className={isLate ? "text-amber-700" : "text-slate-500"}>Média: <span className={`font-mono ${isLate ? "text-amber-900" : "text-slate-700"}`}>{template.everyX}</span></span>
-                                <span className={`${isLate ? "text-amber-600 flex items-center gap-1" : "text-slate-400"}`}>
-                                    {isLate && <AlertTriangle size={8} />}
-                                    Atraso: <span className={`font-mono ${isLate ? "text-amber-600" : "text-slate-600"}`}>{template.currentDelay}</span>
-                                </span>
-                            </div>
-                        </div>
-                        <div className={`text-[9px] font-black text-right ${isLate ? "text-amber-600" : "text-slate-400"}`}>
-                           1x a cada <br/> <span className="font-mono">{template.everyX}</span> jogos
-                        </div>
-                      </div>
-                    </div>
-                 );
-             })}
         </div>
       </div>
 

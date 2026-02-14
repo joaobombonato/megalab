@@ -169,12 +169,13 @@ export const StatsEngine = {
 
         const currentDelay = totalDraws - 1 - indices[indices.length - 1];
 
-        // Tiers baseados em contagem e raridade histórica observada
+        // Tiers baseados em contagem e raridade histórica observada (Refinado Fase 4)
+        // Meta: Ouro ~30%, Prata ~24%, Bronze ~18% (acumulado ~72%)
         let classification = "Raríssimo";
-        if (count >= 10) classification = "Ouro";
-        else if (count >= 5) classification = "Prata";
-        else if (count >= 3) classification = "Bronze";
-        else if (count >= 2) classification = "Raro";
+        if (count >= 5) classification = "Ouro";
+        else if (count >= 3) classification = "Prata";
+        else if (count >= 2) classification = "Bronze";
+        else classification = "Raro"; // 1 ocorrência
 
         return {
           name,
@@ -194,6 +195,7 @@ export const StatsEngine = {
     return {
       delays: delayResults,
       templates: templateRanking,
+      saturation: (Object.keys(templateCounts).length / 8008) * 100
     };
   },
 
@@ -372,6 +374,9 @@ export const StatsEngine = {
           medianInterval,
           currentDelay,
           percentage: (data.count / totalAnalyzed) * 100,
+          status: avgInterval > 0 && currentDelay > avgInterval * 1.5 ? 'late' : 
+                  (data.count / totalAnalyzed) > (1/54) * 1.5 ? 'hot' : 
+                  (data.count / totalAnalyzed) < (1/54) * 0.5 ? 'cold' : 'neutral'
         };
       })
       .sort((a, b) => b.count - a.count); // Rank by most frequent

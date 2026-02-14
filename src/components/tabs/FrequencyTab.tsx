@@ -10,6 +10,7 @@ import {
     AlertTriangle,
     Filter
 } from 'lucide-react';
+import { ClusterViabilityAnalysis } from '../analysis/ClusterViabilityAnalysis';
 
 interface FrequencyTabProps {
   draws: Draw[];
@@ -114,6 +115,7 @@ const StatTable: React.FC<{
                             <th className="px-2 py-3 w-[12%] text-center">Atraso</th>
                             <th className="px-2 py-3 w-[14%] text-center" title="Média Esperada = Total Concursos / Ocorrências">M.Esp.</th>
                             <th className="px-2 py-3 w-[14%] text-center" title="Espaçamento Real Médio">Espaç.</th>
+                            <th className="px-2 py-3 w-[10%] text-center" title="Saturação (Atraso / Espaçamento)">Sat.</th>
                             <th className="px-2 py-3 w-[14%] text-center">Min/Max</th>
                             <th className="px-2 py-3 w-[14%] text-center" title="Índice de Confiança">Conf.</th>
                         </tr>
@@ -142,6 +144,15 @@ const StatTable: React.FC<{
                                     </td>
                                     <td className="px-2 py-2 text-slate-500 text-center">{item.avgExpected.toFixed(1)}</td>
                                     <td className="px-2 py-2 text-blue-600 text-center font-bold">{item.avgRealSpacing > 0 ? item.avgRealSpacing.toFixed(1) : '-'}</td>
+                                    <td className="px-2 py-2 text-center font-black text-[9px]">
+                                        <span className={`px-1.5 py-0.5 rounded ${
+                                            (item.saturation || 0) > 120 ? 'bg-red-100 text-red-700' :
+                                            (item.saturation || 0) > 80 ? 'bg-amber-100 text-amber-700' :
+                                            'bg-emerald-50 text-emerald-600'
+                                        }`}>
+                                            {(item.saturation || 0).toFixed(0)}%
+                                        </span>
+                                    </td>
                                     <td className="px-2 py-2 text-[9px] text-slate-400 font-medium tracking-tighter text-center">
                                         <span className="text-emerald-600">{item.minInterval}</span>/<span className="text-red-600">{item.maxInterval}</span>
                                     </td>
@@ -409,10 +420,11 @@ export const FrequencyTab: React.FC<FrequencyTabProps> = ({ draws, analysis }) =
           </div>
       </div>
 
-      {/* 3. Agrupamentos Estatísticos */}
-      <h3 className="text-xl font-black text-slate-800 flex items-center gap-2 italic uppercase px-2 tracking-tight mt-12">
-          <Layers size={22} className="text-emerald-500" /> Agrupamentos Estatísticos
-      </h3>
+       <h3 className="text-xl font-black text-slate-800 flex items-center gap-2 italic uppercase px-2 tracking-tight mt-12 mb-6">
+           <Layers size={22} className="text-emerald-500" /> Agrupamentos Estatísticos
+       </h3>
+
+       <ClusterViabilityAnalysis pairs={analysis.pairs} trios={analysis.trios} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
           <StatTable title="Duplas Mais Frequentes" data={splitByAvg(analysis.pairs)} description="Tendências recorrentes" />

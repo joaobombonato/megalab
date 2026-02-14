@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Draw } from '../types';
 import { PATTERN_CONFIGS } from '../core/alerts';
 import { Filter, ArrowDown, ChevronDown, ChevronUp, HelpCircle } from 'lucide-react';
-import { MonteCarloCalculator } from './MonteCarloCalculator';
+
 
 interface GlobalFunnelStatsProps {
   draws: Draw[];

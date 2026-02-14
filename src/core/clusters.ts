@@ -10,6 +10,7 @@ export interface MultiNumberStats {
     avgRealSpacing: number;   // Espaçamento Real Médio = Soma dos intervalos / (Ocorrências - 1)
     currentDelay: number;
     confidence: number;       // Índice de confiança do alerta (0-100)
+    saturation: number;       // Nível de saturação do atraso atual em relação ao espaçamento médio (0-100+)
 }
 
 export const ClusterEngine = {
@@ -153,6 +154,8 @@ export const ClusterEngine = {
                 confidence = Math.round(consistency * 100);
             }
 
+            const saturation = avgRealSpacing > 0 ? (currentDelay / avgRealSpacing) * 100 : 0;
+
             result.push({
                 key,
                 count,
@@ -162,7 +165,8 @@ export const ClusterEngine = {
                 avgExpected,
                 avgRealSpacing,
                 currentDelay,
-                confidence
+                confidence,
+                saturation
             });
         }
 

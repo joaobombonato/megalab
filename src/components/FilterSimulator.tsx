@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Draw } from '../types';
-import { Filter, Check, RotateCcw, AlertTriangle, Bell } from 'lucide-react';
+import { Filter, Check, RotateCcw, Bell } from 'lucide-react';
 
 interface FilterSimulatorProps {
   draws: Draw[];

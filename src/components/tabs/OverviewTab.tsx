@@ -251,7 +251,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
         else if (n >= 50 && n <= 59) zoneCountsArr[5]++;
         else if (n === 60) zoneCountsArr[6]++;
     });
-    const zonesStr = zoneCountsArr.join('-');
+
 
     const delayPattern = nums.map(n => {
         const prevDraws = draws.slice(0, -1);
@@ -341,7 +341,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ draws, analysis }) => 
     if (zonePatterns && zonePatterns.length > 0) {
        const sorted = [...zonePatterns].sort((a: any, b: any) => b.count - a.count);
        let cumPct = 0;
-       sorted.forEach((p: any, idx: number) => {
+       sorted.forEach((p: any) => {
           const pct = (p.count / draws.length) * 100;
           cumPct += pct;
           if (currentZonePattern && p.pattern === currentZonePattern.pattern) {
