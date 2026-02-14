@@ -1,0 +1,26 @@
+﻿
+Name                       Lines Path                                                              
+----                       ----- ----                                                              
+useOverview.ts               363 src\features\overview\hooks\useOverview.ts                        
+useDistributionAnalysis.ts   353 src\features\analise-distribuicao\hooks\useDistributionAnalysis.ts
+stats.ts                     331 src\core\stats.ts                                                 
+LabAnalysis.tsx              323 src\components\LabAnalysis.tsx                                    
+rankingViability.ts          301 src\core\rankingViability.ts                                      
+GlobalFunnelStats.tsx        293 src\components\GlobalFunnelStats.tsx                              
+doubleConfirmation.js        292 src\scripts\doubleConfirmation.js                                 
+constants.ts                 281 src\core\alerts\constants.ts                                      
+analyzeRelaxation.ts         280 src\scripts\analyzeRelaxation.ts                                  
+analyzeFilterRanges.ts       272 src\scripts\analyzeFilterRanges.ts                                
+optimizeFilters.ts           266 src\scripts\optimizeFilters.ts                                    
+usePredictions.ts            258 src\features\predictions\hooks\usePredictions.ts                  
+generator.ts                 252 src\core\neural\generator.ts                                      
+rareAlertAnalysis.js         248 src\scripts\rareAlertAnalysis.js                                  
+useHistory.ts                247 src\features\history\hooks\useHistory.ts                          
+criteriosAvancados.js        244 src\scripts\criteriosAvancados.js                                 
+engine.ts                    243 src\core\alerts\engine.ts                                         
+useFilterSimulator.ts        225 src\features\filter-simulator\hooks\useFilterSimulator.ts         
+analyzeRareImpact.ts         222 src\scripts\analyzeRareImpact.ts                                  
+fullComparison.ts            214 src\scripts\fullComparison.ts                                     
+
+
+
