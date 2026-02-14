@@ -4,7 +4,7 @@ import { PredictionsTab } from './features/predictions';
 import { CyclesTab } from './components/tabs/CyclesTab';
 import { PatternsTab } from './features/patterns';
 import { DistributionTab } from './features/analise-distribuicao';
-import { FrequencyTab } from './components/tabs/FrequencyTab';
+import { FrequencyTab } from './features/frequency';
 import { HistoryTab } from './features/history';
 import { GamesTab } from './components/tabs/GamesTab';
 import {
