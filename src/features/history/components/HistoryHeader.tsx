@@ -1,6 +1,6 @@
 import React from 'react';
 import { Filter, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
-import { FilterSimulator } from '../../../components/FilterSimulator';
+import { FilterSimulator } from '../../../features/filter-simulator';
 import { Draw } from '../../../types';
 
 interface HistoryHeaderProps {

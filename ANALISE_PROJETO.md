@@ -1,104 +1,77 @@
-# Análise Geral do Projeto Megalab
+# Análise Geral do Projeto Megalab (Atualizado)
 
-Este relatório foi gerado para identificar gargalos de manutenção e sugerir melhorias na estrutura do projeto, facilitando o trabalho futuro com LLMs.
+Este relatório reflete o estado atual do projeto após as refatorações recentes das abas principais (`DistributionTab`, `FrequencyTab`, `FilterSimulator`, etc.).
 
 ## 1. Arquivos com Maior Número de Linhas
 
-Arquivos muito grandes (>300 linhas) tendem a misturar muitas responsabilidades, tornando difícil para a IA entender o contexto e realizar alterações seguras.
+A refatoração foi **extremamente eficaz**. Os antigos "monólitos" (>1000 linhas) desapareceram da lista. O maior arquivo de UI agora tem ~320 linhas.
 
-Aqui estão os 20 arquivos mais extensos do seu projeto:
+Aqui estão os 20 arquivos mais extensos do seu projeto atualmente:
 
-| Arquivo                    | Linhas   | Localização           |
-| :------------------------- | :------- | :-------------------- |
-| **DistributionTab.tsx**    | **1515** | `src/components/tabs` |
-| **PredictionsTab.tsx**     | **755**  | `src/components/tabs` |
-| **HistoryTab.tsx**         | **750**  | `src/components/tabs` |
-| **PatternsTab.tsx**        | **728**  | `src/components/tabs` |
-| **alerts.ts**              | **575**  | `src/core`            |
-| **OverviewTab.tsx**        | **564**  | `src/components/tabs` |
-| **neural.ts**              | **528**  | `src/core`            |
-| **FrequencyTab.tsx**       | **419**  | `src/components/tabs` |
-| **FilterSimulator.tsx**    | **359**  | `src/components`      |
-| **stats.ts**               | **331**  | `src/core`            |
-| **LabAnalysis.tsx**        | **323**  | `src/components`      |
-| **rankingViability.ts**    | **301**  | `src/core`            |
-| **GlobalFunnelStats.tsx**  | **293**  | `src/components`      |
-| **doubleConfirmation.js**  | **292**  | `src/scripts`         |
-| **analyzeRelaxation.ts**   | **280**  | `src/scripts`         |
-| **analyzeFilterRanges.ts** | **272**  | `src/scripts`         |
-| **optimizeFilters.ts**     | **266**  | `src/scripts`         |
-| **rareAlertAnalysis.js**   | **248**  | `src/scripts`         |
-| **criteriosAvancados.js**  | **244**  | `src/scripts`         |
-| **analyzeRareImpact.ts**   | **222**  | `src/scripts`         |
+| Arquivo                         | Linhas  | Localização                               |
+| :------------------------------ | :------ | :---------------------------------------- |
+| **alerts.ts**                   | **575** | `src/core`                                |
+| **neural.ts**                   | **528** | `src/core`                                |
+| **useOverview.ts**              | **363** | `src/features/overview/hooks`             |
+| **useDistributionAnalysis.ts**  | **353** | `src/features/analise-distribuicao/hooks` |
+| **stats.ts**                    | **331** | `src/core`                                |
+| **LabAnalysis.tsx**             | **323** | `src/components`                          |
+| **rankingViability.ts**         | **301** | `src/core`                                |
+| **GlobalFunnelStats.tsx**       | **293** | `src/components`                          |
+| **doubleConfirmation.js**       | **292** | `src/scripts`                             |
+| **analyzeRelaxation.ts**        | **280** | `src/scripts`                             |
+| **analyzeFilterRanges.ts**      | **272** | `src/scripts`                             |
+| **optimizeFilters.ts**          | **266** | `src/scripts`                             |
+| **usePredictions.ts**           | **258** | `src/features/predictions/hooks`          |
+| **rareAlertAnalysis.js**        | **248** | `src/scripts`                             |
+| **useHistory.ts**               | **247** | `src/features/history/hooks`              |
+| **criteriosAvancados.js**       | **244** | `src/scripts`                             |
+| **useFilterSimulator.ts**       | **225** | `src/features/filter-simulator/hooks`     |
+| **analyzeRareImpact.ts**        | **222** | `src/scripts`                             |
+| **fullComparison.ts**           | **214** | `src/scripts`                             |
+| **analiseIndividual_parte1.js** | **211** | `src/scripts`                             |
 
-### ⚠️ Ponto de Atenção Crítico:
+### ✅ Pontos Positivos:
 
-O arquivo `DistributionTab.tsx` com **1515 linhas** é um candidato urgente para refatoração. Ele provavelmente contém lógica de estado, efeitos (side-effects), e renderização de múltiplos sub-componentes, tudo misturado.
+- **`DistributionTab.tsx` (antes 1515 linhas)**: Não está mais na lista. Foi substituído por componentes menores e pelo hook `useDistributionAnalysis.ts` (353 linhas), que é um tamanho muito mais gerenciável para uma lógica complexa.
+- **Componentes de UI mais limpos**: A maioria dos arquivos grandes agora são **Hooks** (`useOverview`, `useDistributionAnalysis`) ou **Core Logic** (`alerts.ts`, `neural.ts`), o que é o padrão correto. A lógica pesada está separada da UI.
+
+### ⚠️ Próximos Pontos de Atenção:
+
+1.  **`alerts.ts` (575 linhas)**: Contém muitas definições de regras. Poderia ser quebrado em arquivos menores por tipo de alerta (ex: `alerts/patterns.ts`, `alerts/cycles.ts`).
+2.  **`neural.ts` (528 linhas)**: Lógica da rede neural. Se crescer mais, vale a pena modularizar.
+3.  **Scripts**: A pasta `src/scripts` ainda tem vários arquivos grandes e "soltos" (`doubleConfirmation.js`, `analyzeRelaxation.ts`).
 
 ---
 
 ## 2. Análise da Estrutura de Pastas e Sugestões
 
-A estrutura atual é funcional, mas apresenta sinais de que o projeto cresceu organicamente sem reorganização.
+A estrutura baseada em features (`src/features/`) provou ser um sucesso, organizando o código e facilitando a manutenção.
 
-### Estrutura Atual (Simplificada):
+### Sugestões de Melhoria (Fase 2)
 
-- `src/components`: Mistura componentes genéricos com abas inteiras da aplicação.
-- `src/hooks`: Contém apenas 1 arquivo (`useMegaSena.ts`). **Isso é um sinal de alerta.**
-- `src/services`: Contém apenas 1 arquivo (`api.ts`).
-- `src/scripts`: Contém mais de 50 arquivos "soltos", misturando JavaScript e TypeScript.
+#### A. Modularização do Core
 
-### Sugestões de Melhoria
+Os arquivos em `src/core` estão ficando grandes.
 
-#### A. Extração de Hooks (Custom Hooks)
+- **Sugestão:** Criar subpastas para agrupar lógicas relacionadas.
+  - `src/core/alerts/`: Quebrar `alerts.ts`.
+  - `src/core/stats/`: Quebrar `stats.ts` se necessário.
 
-A pasta `src/hooks` está subutilizada. Grande parte da lógica que hoje "incha" os componentes como `DistributionTab.tsx` (cálculos, chamadas de API, manipulação de estado complexo) deveria ser movida para hooks personalizados.
+#### B. Limpeza de Scripts
 
-- **Sugestão:** Criar hooks como `useDistributionStats.ts`, `usePredictionModel.ts`, etc. Isso reduziria drasticamente o tamanho dos componentes visuais.
+Há uma mistura de scripts de análise pontual e utilitários perenes.
 
-#### B. Componentização
+- **Sugestão:** Mover scripts "oficiais" que são usados pela aplicação para dentro de `src/core` ou `src/utils`. Manter em `src/scripts` apenas o que for para execução manual via terminal.
 
-Componentes grandes geralmente renderizam várias "seções" internamente.
+#### C. Refatoração Final de UI
 
-- **Sugestão:** Quebrar `DistributionTab.tsx` em arquivos menores, ex:
-  - `src/components/distribution/DistributionChart.tsx`
-  - `src/components/distribution/DistributionTable.tsx`
-  - `src/components/distribution/DistributionFilters.tsx`
+Ainda existem componentes "órfãos" grandes em `src/components`:
 
-#### C. Organização dos Scripts
+- `LabAnalysis.tsx` (323 linhas)
+- `GlobalFunnelStats.tsx` (293 linhas)
+  Estes podem ser movidos para uma feature específica (ex: `features/lab` ou `features/stats`) ou quebrados em sub-componentes.
 
-A pasta `scripts` está muito poluída.
+## Conclusão Atual
 
-- **Sugestão:** Agrupar por funcionalidade:
-  - `src/scripts/analysis/` (para scripts de análise de dados)
-  - `src/scripts/optimization/` (para scripts de otimização)
-  - `src/scripts/legacy/` (para scripts JS antigos que talvez precisem ser migrados para TS)
-
-#### D. Feature-Based Structure (Opcional mas Recomendado)
-
-Em vez de organizar por tipo (todos os componentes juntos, todos os hooks juntos), organizar por funcionalidade (Feature).
-Exemplo:
-
-```
-src/
-  features/
-    analise-distribuicao/
-      components/
-      hooks/
-      utils/
-      DistributionTab.tsx
-    historico/
-      components/
-      hooks/
-      HistoryTab.tsx
-```
-
-Isso ajuda a IA (e humanos) a encontrar tudo relacionado a uma funcionalidade em um só lugar.
-
-## Conclusão
-
-Para facilitar sua manutenção via LLM:
-
-1. Comece refatorando o `DistributionTab.tsx`, extraindo partes para componentes menores.
-2. Mova a lógica complexa desses componentes grandes para novos Hooks em `src/hooks`.
-3. Organize a pasta `scripts` para não perder o controle sobre as dezenas de utilitários criados.
+O projeto está muito mais saudável. A complexidade acidental (mistura de UI e lógica) foi drasticamente reduzida. O foco agora pode mudar de "apagar incêndios de arquitetura" para "melhorias pontuais de organização".
