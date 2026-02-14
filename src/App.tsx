@@ -1,6 +1,6 @@
 import { useMegaSena } from './hooks/useMegaSena';
 import { OverviewTab } from './components/tabs/OverviewTab';
-import { PredictionsTab } from './components/tabs/PredictionsTab';
+import { PredictionsTab } from './features/predictions';
 import { CyclesTab } from './components/tabs/CyclesTab';
 import { PatternsTab } from './components/tabs/PatternsTab';
 import { DistributionTab } from './features/analise-distribuicao';
