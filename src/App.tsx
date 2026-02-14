@@ -2,7 +2,7 @@ import { useMegaSena } from './hooks/useMegaSena';
 import { OverviewTab } from './components/tabs/OverviewTab';
 import { PredictionsTab } from './features/predictions';
 import { CyclesTab } from './components/tabs/CyclesTab';
-import { PatternsTab } from './components/tabs/PatternsTab';
+import { PatternsTab } from './features/patterns';
 import { DistributionTab } from './features/analise-distribuicao';
 import { FrequencyTab } from './components/tabs/FrequencyTab';
 import { HistoryTab } from './features/history';
