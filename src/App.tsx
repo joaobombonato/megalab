@@ -5,7 +5,7 @@ import { CyclesTab } from './components/tabs/CyclesTab';
 import { PatternsTab } from './components/tabs/PatternsTab';
 import { DistributionTab } from './features/analise-distribuicao';
 import { FrequencyTab } from './components/tabs/FrequencyTab';
-import { HistoryTab } from './components/tabs/HistoryTab';
+import { HistoryTab } from './features/history';
 import { GamesTab } from './components/tabs/GamesTab';
 import {
   Brain, Calculator, Zap,
