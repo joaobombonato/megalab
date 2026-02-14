@@ -1,6 +1,6 @@
 import React from 'react';
 import { Draw, GameCandidate } from '../../types';
-import { GameCard } from '../GameCard';
+import { GameCard } from '../../features/recommendations/components/GameCard';
 import { 
     Zap,
     RefreshCw, 

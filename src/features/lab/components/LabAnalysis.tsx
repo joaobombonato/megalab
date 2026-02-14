@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Draw } from '../types';
-import { PATTERN_CONFIGS } from '../core/alerts';
+import { Draw } from '../../../types';
+import { PATTERN_CONFIGS } from '../../../core/alerts';
 import { ChevronDown, ChevronUp, FlaskConical, HelpCircle } from 'lucide-react';
 
 interface LabAnalysisProps {

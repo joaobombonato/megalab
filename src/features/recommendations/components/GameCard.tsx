@@ -1,6 +1,6 @@
-import { GameCandidate, Draw } from '../types';
+import { GameCandidate, Draw } from '../../../types';
 import { CheckCircle2 } from 'lucide-react';
-import { StatsEngine } from '../core/stats';
+import { StatsEngine } from '../../../core/stats';
 
 interface GameCardProps {
   game: GameCandidate;

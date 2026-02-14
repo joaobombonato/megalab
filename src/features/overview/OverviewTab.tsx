@@ -5,8 +5,8 @@ import { OverviewHeader } from './components/OverviewHeader';
 import { OverviewStatsGrid } from './components/OverviewStatsGrid';
 import { OverviewDetailedStats } from './components/OverviewDetailedStats';
 import { OverviewQuickStats } from './components/OverviewQuickStats';
-import { GlobalFunnelStats } from '../../components/GlobalFunnelStats';
-import { LabAnalysis } from '../../components/LabAnalysis';
+import { GlobalFunnelStats } from './components/GlobalFunnelStats';
+import { LabAnalysis } from '../lab/components/LabAnalysis';
 
 interface OverviewTabProps {
   draws: Draw[];
