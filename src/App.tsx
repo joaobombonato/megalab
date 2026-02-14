@@ -1,5 +1,5 @@
 import { useMegaSena } from './hooks/useMegaSena';
-import { OverviewTab } from './components/tabs/OverviewTab';
+import { OverviewTab } from './features/overview';
 import { PredictionsTab } from './features/predictions';
 import { CyclesTab } from './components/tabs/CyclesTab';
 import { PatternsTab } from './features/patterns';
