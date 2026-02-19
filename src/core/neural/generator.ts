@@ -1,9 +1,9 @@
 import { Draw, GameCandidate } from '../../types';
 import { StatsEngine } from '../stats';
-import { PatternsEngine } from '../patterns';
-import { ClusterEngine } from '../clusters';
-import { CyclesEngine } from '../cycles';
-import { AlertsEngine } from '../alerts';
+import { PatternsEngine } from '../patterns/index';
+import { ClusterEngine } from '../clusters/index';
+import { CyclesEngine } from '../cycles/index';
+import { AlertsEngine } from '../alerts/index';
 import { calculateNeuralScores, calculateRarityPenalty } from './scoring';
 import { validateAtomicStructure, validateGabaritoPatterns } from './validation';
 

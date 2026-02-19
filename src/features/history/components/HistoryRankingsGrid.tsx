@@ -1,5 +1,5 @@
 import React from 'react';
-import { DistributionEngine } from '../../../core/distribution';
+import { DistributionEngine } from '../../../core/distribution/index';
 
 interface HistoryRankingsGridProps {
     draw: any;

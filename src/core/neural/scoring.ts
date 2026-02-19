@@ -1,8 +1,8 @@
 import { Draw, NeuralScore } from '../../types';
-import { StatsEngine } from '../stats';
-import { PatternsEngine } from '../patterns';
-import { CyclesEngine } from '../cycles';
-import { PATTERN_CONFIGS } from '../alerts';
+import { StatsEngine } from '../stats/index';
+import { PatternsEngine } from '../patterns/index';
+import { CyclesEngine } from '../cycles/index';
+import { PATTERN_CONFIGS } from '../alerts/index';
 import { runMonteCarlo } from './monte-carlo';
 
 // THE GLOBAL SCORING FUNCTION

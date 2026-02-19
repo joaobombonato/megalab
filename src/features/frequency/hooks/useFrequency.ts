@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Draw } from '../../../types';
-import { MultiNumberStats } from '../../../core/clusters';
+import { MultiNumberStats } from '../../../types';
 
 export const useFrequency = (draws: Draw[], analysis: any) => {
     const [selectedYear, setSelectedYear] = useState<number>(0);

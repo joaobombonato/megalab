@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Draw } from '../../../types';
-import { PATTERN_CONFIGS } from '../../../core/alerts';
+import { PATTERN_CONFIGS } from '../../../core/alerts/index';
 import { Filter, ArrowDown, ChevronDown, ChevronUp, HelpCircle } from 'lucide-react';
 
 

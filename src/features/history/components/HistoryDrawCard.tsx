@@ -2,8 +2,8 @@ import React from 'react';
 import { HistoryDrawHeader } from './HistoryDrawHeader';
 import { HistoryStatsGrid } from './HistoryStatsGrid';
 import { HistoryRankingsGrid } from './HistoryRankingsGrid';
-import { CyclesEngine } from '../../../core/cycles';
-import { StatsEngine } from '../../../core/stats';
+import { CyclesEngine } from '../../../core/cycles/index';
+import { StatsEngine } from '../../../core/stats/index';
 
 interface HistoryDrawCardProps {
     draw: any;

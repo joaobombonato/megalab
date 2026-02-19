@@ -1,4 +1,4 @@
-import { Draw } from '../types';
+import { Draw } from '../../types';
 
 export interface MultiNumberStats {
     key: string;
@@ -146,8 +146,6 @@ export const ClusterEngine = {
             const avgRealSpacing = count > 1 ? sumIntervals / (count - 1) : 0;
 
             // Índice de Confiança do Alerta
-            // Se espaçamento real é similar à média esperada = Alta confiança
-            // Se espaçamento real é muito diferente = Baixa confiança (padrão inconsistente)
             let confidence = 0;
             if (count > 1 && avgRealSpacing > 0) {
                 const consistency = Math.min(avgRealSpacing, avgExpected) / Math.max(avgRealSpacing, avgExpected);

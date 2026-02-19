@@ -1,11 +1,11 @@
 import { useState, useMemo } from 'react';
 import { Draw } from '../../../types';
-import { StatsEngine } from '../../../core/stats';
-import { CyclesEngine } from '../../../core/cycles';
-import { AlertsEngine } from '../../../core/alerts';
-import { ClusterEngine } from '../../../core/clusters';
-import { ZonesEngine } from '../../../core/zones';
-import { DistributionEngine } from '../../../core/distribution';
+import { StatsEngine } from '../../../core/stats/index';
+import { CyclesEngine } from '../../../core/cycles/index';
+import { AlertsEngine } from '../../../core/alerts/index';
+import { ClusterEngine } from '../../../core/clusters/index';
+import { ZonesEngine } from '../../../core/zones/index';
+import { DistributionEngine } from '../../../core/distribution/index';
 import { getMedal } from '../../../utils/medals';
 
 const PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59];

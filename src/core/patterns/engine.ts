@@ -1,4 +1,4 @@
-import { Draw, GapStats, HeatMap, TransitionMatrix } from '../types';
+import { Draw, GapStats, HeatMap, TransitionMatrix } from '../../types';
 
 export const PatternsEngine = {
   // Analyze temporal gaps (delays)

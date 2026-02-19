@@ -1,5 +1,5 @@
 import React from 'react';
-import { PATTERN_CONFIGS } from '../../../core/alerts';
+import { PATTERN_CONFIGS } from '../../../core/alerts/index';
 
 interface CoverageTableProps {
     enhancedPatternsAnalysis: any[];

@@ -4,11 +4,11 @@ import { DataService } from '../services/api';
 import { StatsEngine } from '../core/stats';
 import { NeuralEngine } from '../core/neural';
 import { AlertsEngine } from '../core/alerts';
-import { CyclesEngine } from '../core/cycles';
-import { DistributionEngine } from '../core/distribution';
-import { ClusterEngine } from '../core/clusters';
-import { analyzeSumDistribution } from '../core/sumAnalysis';
-import { analyzeAllPatterns } from '../core/patternAnalysis';
+import { CyclesEngine } from '../core/cycles/index';
+import { DistributionEngine } from '../core/distribution/index';
+import { ClusterEngine } from '../core/clusters/index';
+import { analyzeSumDistribution } from '../core/analysis/index';
+import { analyzeAllPatterns } from '../core/patterns/analysis';
 
 export function useMegaSena() {
   const [loading, setLoading] = useState(true);

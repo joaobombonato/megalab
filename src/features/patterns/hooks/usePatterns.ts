@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Draw } from '../../../types';
 import { StatsEngine } from '../../../core/stats';
-import { PATTERN_CONFIGS } from '../../../core/alerts';
+import { PATTERN_CONFIGS } from '../../../core/alerts/constants';
 
 export const usePatterns = (draws: Draw[], analysis: any) => {
     const [templateFilter, setTemplateFilter] = useState('ouro');

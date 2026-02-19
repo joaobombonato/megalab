@@ -1,6 +1,6 @@
-import { Draw } from '../types';
+import { Draw } from '../../types';
 
-export const ZONES: Record<string, (n: number) => boolean> = {
+export const ZONES: { [key: string]: (n: number) => boolean } = {
     '01-09': (n: number) => n >= 1 && n <= 9,
     '10-19': (n: number) => n >= 10 && n <= 19,
     '20-29': (n: number) => n >= 20 && n <= 29,
@@ -38,7 +38,6 @@ export const DistributionEngine = {
             historical[z] = [];
         });
 
-        // Contar falhas no ciclo atual
         for (let i = cycleStartIdx; i < draws.length; i++) {
             const game = draws[i];
             const missingZones: string[] = [];
@@ -55,7 +54,6 @@ export const DistributionEngine = {
             });
         }
 
-        // Calcular média histórica
         const cycles = findClosedCycles();
         if (cycles.length > 1) {
             let prevIdx = 0;
@@ -114,12 +112,6 @@ export const DistributionEngine = {
         return { frame, center };
     },
 
-    // --- NEW: ADVANCED GABARITOS (Reference LotoLoto / Reberetta) ---
-
-    /**
-     * Gera o Gabarito de Linhas (6 dígitos).
-     * Ex: "011211" para 19-28-36-37-48-52
-     */
     getRowGabarito(numbers: number[]): string {
         const rows = [0, 0, 0, 0, 0, 0];
         numbers.forEach(n => {
@@ -129,10 +121,6 @@ export const DistributionEngine = {
         return rows.join('');
     },
 
-    /**
-     * Gera o Gabarito de Quadrantes (4 dígitos).
-     * Ex: "0-2-1-3"
-     */
     getQuadrantGabarito(numbers: number[]): string {
         const q = [0, 0, 0, 0];
         numbers.forEach(n => {
@@ -144,24 +132,16 @@ export const DistributionEngine = {
         return q.join('-');
     },
 
-    /**
-     * Gera o Gabarito de Colunas/Finais (10 dígitos).
-     * Ex: "0-1-0-0-0-1-1-2-1-0"
-     */
     getColumnGabarito(numbers: number[]): string {
         const cols = Array(10).fill(0);
         numbers.forEach(n => {
             const lastDigit = n % 10;
-            // 1=>0, 2=>1, ..., 0=>9
             const index = lastDigit === 0 ? 9 : lastDigit - 1;
             cols[index]++;
         });
         return cols.join('-');
     },
 
-    /**
-     * Calcula o ranking de frequência de qualquer gabarito no histórico
-     */
     calculateGabaritoRanking(draws: Draw[], gabaritoExtractor: (nums: number[]) => string) {
         const counts: Record<string, number> = {};
         const lastIndices: Record<string, number> = {};
@@ -178,8 +158,6 @@ export const DistributionEngine = {
             const freq = (count / totalDraws) * 100;
             const everyX = totalDraws / count;
             const currentDelay = (totalDraws - 1) - lastIndices[name];
-            
-            // Analisar se tem linhas vazias no caso de Row Gabarito (contagem de zeros na string)
             const emptySpaces = (name.match(/0/g) || []).length;
 
             return {
@@ -188,7 +166,7 @@ export const DistributionEngine = {
                 freq: freq.toFixed(2) + '%',
                 everyX: everyX.toFixed(1),
                 currentDelay,
-                emptySpaces // Informação de vácuo estratégico
+                emptySpaces
             };
         }).sort((a, b) => b.count - a.count);
     }

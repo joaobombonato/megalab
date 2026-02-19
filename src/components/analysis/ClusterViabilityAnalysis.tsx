@@ -1,6 +1,6 @@
 import React from 'react';
 import { Zap } from 'lucide-react';
-import { MultiNumberStats } from '../../core/clusters';
+import { MultiNumberStats } from '../../types';
 
 interface ClusterViabilityAnalysisProps {
     pairs: MultiNumberStats[];

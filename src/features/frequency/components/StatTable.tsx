@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MultiNumberStats } from '../../../core/clusters';
+import { MultiNumberStats } from '../../../types';
 import { Zap } from 'lucide-react';
 
 interface StatTableProps {

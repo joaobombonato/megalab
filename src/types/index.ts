@@ -65,3 +65,31 @@ export interface NeuralScore {
     };
   };
 }
+
+export interface CycleEvent {
+    contest: number;
+    startContest: number;
+    lastNumber: number;
+    duration: number;
+}
+
+export interface CycleStats {
+    avgDuration: string;
+    minDuration: number;
+    maxDuration: number;
+    cycles: number;
+}
+
+export interface MultiNumberStats {
+    key: string;
+    count: number;
+    lastContest: number;
+    minInterval: number;
+    maxInterval: number;
+    avgExpected: number;
+    avgRealSpacing: number;
+    currentDelay: number;
+    confidence: number;
+    saturation: number;
+}
+

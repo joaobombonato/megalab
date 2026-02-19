@@ -197,3 +197,4 @@ export function generateOptimalSumRanges(draws: { dezenas: number[] }[]): {
     ],
   };
 }
+

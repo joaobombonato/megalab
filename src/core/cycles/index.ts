@@ -1,4 +1,4 @@
-import { Draw } from '../types';
+import { Draw } from '../../types';
 
 export interface CycleEvent {
     contest: number;
@@ -35,7 +35,7 @@ export const CyclesEngine = {
                     appeared = new Set<number>();
                     cycleStartIdx = i + 1;
                     startContest = draws[i + 1]?.concurso || (draws[i].concurso + 1);
-                    break; // Move to next draw after cycle closes
+                    break;
                 }
             }
         }
@@ -46,7 +46,6 @@ export const CyclesEngine = {
         let appeared = new Set<number>();
         let lastFullCycleIdx = -1;
         
-        // Find the index of the last draw that COMPLETED a cycle
         for (let i = 0; i < draws.length; i++) {
             for (const n of draws[i].dezenas) {
                 appeared.add(n);
@@ -58,7 +57,6 @@ export const CyclesEngine = {
             }
         }
         
-        // The current cycle starts the draw AFTER the last closure
         return lastFullCycleIdx + 1;
     },
 
@@ -66,8 +64,6 @@ export const CyclesEngine = {
         const appeared = new Set<number>();
         const cycleStartIdx = this.getCycleStartIdx(draws);
         
-        // If startIdx is beyond available draws, it means a cycle just closed 
-        // at the very last draw, so all 60 are missing for the next one.
         for (let i = cycleStartIdx; i < draws.length; i++) {
             draws[i].dezenas.forEach(n => appeared.add(n));
         }

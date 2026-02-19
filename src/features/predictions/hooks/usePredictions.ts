@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Draw } from '../../../types';
-import { StatsEngine } from '../../../core/stats';
-import { ZonesEngine } from '../../../core/zones';
-import { DistributionEngine } from '../../../core/distribution';
-import { PATTERN_CONFIGS } from '../../../core/alerts';
+import { StatsEngine } from '../../../core/stats/index';
+import { ZonesEngine } from '../../../core/zones/index';
+import { DistributionEngine } from '../../../core/distribution/index';
+import { PATTERN_CONFIGS } from '../../../core/alerts/constants';
 
 export const usePredictions = (draws: Draw[], analysis: any) => {
     const [typeFilter, setTypeFilter] = useState<string>("all");

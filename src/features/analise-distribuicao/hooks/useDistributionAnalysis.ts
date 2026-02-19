@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Draw } from '../../../types';
-import { ZonesEngine } from '../../../core/zones';
-import { DistributionEngine } from '../../../core/distribution';
+import { ZonesEngine } from '../../../core/zones/index';
+import { DistributionEngine } from '../../../core/distribution/index';
 
 export const useDistributionAnalysis = (draws: Draw[], analysis: any) => {
   // Date parsing helper
