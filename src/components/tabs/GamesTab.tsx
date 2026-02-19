@@ -9,6 +9,7 @@ import {
     Brain,
     Target
 } from 'lucide-react';
+import { FunnelVisualizer } from '../FunnelVisualizer';
 
 interface GamesTabProps {
   draws: Draw[];
@@ -92,6 +93,13 @@ export const GamesTab: React.FC<GamesTabProps> = ({ draws, games, analysis, gene
           </div>
         </div>
       </div>
+
+      {/* Funnel Visualization (if available in the first game) */}
+      {games.length > 0 && games[0].funnelSteps && (
+          <div className="animate-in slide-in-from-top-4 duration-700 delay-100">
+             <FunnelVisualizer steps={games[0].funnelSteps} />
+          </div>
+      )}
 
       {/* Strategies Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

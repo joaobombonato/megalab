@@ -26,6 +26,6 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/scripts"],
+  "exclude": [],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

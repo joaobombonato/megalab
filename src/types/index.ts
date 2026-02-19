@@ -42,6 +42,23 @@ export interface TransitionMatrix {
   [from: number]: Record<number, number>; // number -> prob %
 }
 
+export type FunnelStage = 'zones' | 'inside_out' | 'selection' | 'validation';
+
+export interface FunnelStep {
+    stage: FunnelStage;
+    inputSize: number;
+    outputSize: number;
+    description: string;
+    eliminated?: number[];
+    selected?: number[];
+    details?: string[];
+}
+
+export interface FunnelResult {
+    game: GameCandidate;
+    steps: FunnelStep[];
+}
+
 export interface GameCandidate {
   numbers: number[];
   score: number;
@@ -49,6 +66,7 @@ export interface GameCandidate {
   rationale: string[];
   triggers?: string[];
   patterns?: string[];
+  funnelSteps?: FunnelStep[];
 }
 
 export interface NeuralScore {

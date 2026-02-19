@@ -6,6 +6,7 @@ import { CyclesEngine } from '../cycles/index';
 import { AlertsEngine } from '../alerts/index';
 import { calculateNeuralScores, calculateRarityPenalty } from './scoring';
 import { validateAtomicStructure, validateGabaritoPatterns } from './validation';
+import { FunnelGenerator } from '../funnelGenerator';
 
 // Helper: Generate a game that sums close to target + Strict Validation (v3.1)
 export function generateBalancedGame(pool: number[], targetSum: number, strategy: string, rationale: string[], draws: Draw[], patternData: any, missing: number[] = []): GameCandidate {
@@ -282,6 +283,19 @@ export function generateGames(draws: Draw[]): GameCandidate[] {
     strategy4.triggers = identifyTriggers(strategy4.numbers);
     strategy4.patterns = identifyPatterns(strategy4.numbers);
     games.push(strategy4);
+
+    // STRATEGY 5: FUNNEL (New Primary 3.5)
+    // Tries to generate a game using the Funnel methodology
+    const funnelResult = FunnelGenerator.generate(draws);
+    if (funnelResult) {
+        const funnelGame = funnelResult.game;
+        // Attach triggers/patterns for UI consistency if needed, 
+        // though Funnel has its own 'rationale' field which is rich.
+        funnelGame.triggers = identifyTriggers(funnelGame.numbers);
+        funnelGame.patterns = identifyPatterns(funnelGame.numbers);
+        funnelGame.funnelSteps = funnelResult.steps; // Attach steps for visualization
+        games.unshift(funnelGame); // Put it first as it's the new "Smart" one
+    }
 
     return games;
 }
